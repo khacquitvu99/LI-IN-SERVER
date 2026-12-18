@@ -13,10 +13,12 @@ export default function Home() {
       {/* Nội dung chính */}
       <div className="relative z-10 space-y-8">
         <Nav />
-        <Caurosel />
+        <div className="mt-22">
+          <Caurosel />
+        </div>
         <Catalo />
         <Product />
-        <MenuLeft />
+        <MenuLeft defaultOpen={false} />
       </div>
     </div>
   );

@@ -2,23 +2,25 @@
 
 import React, { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { sanitizeNumericInput } from "@/service/numberHook";
+import {
+  GlassPanel,
+  GlassCell,
+  GlassInput,
+  GlassNumberInput,
+  getMinDateTimeLocal,
+} from "@/components/ui/glass";
 
 interface SandingProps {
   data: any;
   onChange: React.Dispatch<React.SetStateAction<any>>;
 }
-// Lay thoi gian hien tai
-const getMinDateTimeLocal = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  const hours = String(now.getHours()).padStart(2, "0");
-  const minutes = String(now.getMinutes()).padStart(2, "0");
 
-  return `${year}-${month}-${day}T${hours}:${minutes}`;
-};
+const WEIGHT_FIELDS = [
+  "receivedWeight",
+  "solderWeight",
+  "filingDustWeight",
+  "finishWeight",
+];
 
 export default function Sanding({ data, onChange }: SandingProps) {
   const searchParams = useSearchParams();
@@ -26,15 +28,30 @@ export default function Sanding({ data, onChange }: SandingProps) {
     searchParams.get("productId") || searchParams.get("productID");
   const [loading, setLoading] = useState(false);
 
-  // ==================== TỰ ĐỘNG LOAD DỮ LIỆU HOẶC RESET KHI ĐỔI PRODUCT ====================
+  // Tự động load dữ liệu hoặc reset khi đổi sản phẩm
   useEffect(() => {
     if (!productId) return;
+
+    let cancelled = false; // bỏ qua kết quả của request cũ khi đổi sản phẩm
+
+    const emptyForm = {
+      productId,
+      employName: "",
+      time: "",
+      receivedWeight: 0,
+      solderWeight: 0,
+      filingDustWeight: 0,
+      finishWeight: 0,
+      lossWeight: 0,
+      sandingIMG: "", // xóa ảnh của sản phẩm trước
+    };
 
     async function fetchSandingData() {
       try {
         setLoading(true);
         const res = await fetch(`/api/sanding?productId=${productId}`);
         const resData = await res.json();
+        if (cancelled) return;
 
         const listData = Array.isArray(resData)
           ? resData
@@ -42,7 +59,6 @@ export default function Sanding({ data, onChange }: SandingProps) {
 
         if (listData.length > 0) {
           const item = listData[0];
-          // Cập nhật state với dữ liệu tìm thấy từ SQL
           onChange((prev: any) => ({
             ...prev,
             productId: String(item.productID || productId),
@@ -62,74 +78,35 @@ export default function Sanding({ data, onChange }: SandingProps) {
             sandingIMG: item.sandingIMG || "",
           }));
         } else {
-          // 🔥 NẾU SẢN PHẨM KHÔNG CÓ DỮ LIỆU (RỖNG) -> RESET SẠCH VỀ MẶC ĐỊNH
-          onChange((prev: any) => ({
-            ...prev,
-            productId: productId,
-            employName: "",
-            time: "",
-            receivedWeight: 0,
-            solderWeight: 0,
-            filingDustWeight: 0,
-            finishWeight: 0,
-            lossWeight: 0,
-            sandingIMG: "", // Xóa sạch ảnh cũ của sản phẩm trước
-          }));
+          onChange((prev: any) => ({ ...prev, ...emptyForm }));
         }
       } catch (error) {
+        if (cancelled) return;
         console.error("Error fetching sanding data:", error);
-        // Khi lỗi kết nối, cũng đồng thời reset form về trắng
-        onChange((prev: any) => ({
-          ...prev,
-          productId: productId,
-          employName: "",
-          time: "",
-          receivedWeight: 0,
-          solderWeight: 0,
-          filingDustWeight: 0,
-          finishWeight: 0,
-          lossWeight: 0,
-          sandingIMG: "",
-        }));
+        // Lỗi kết nối: cũng reset form về trắng
+        onChange((prev: any) => ({ ...prev, ...emptyForm }));
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     fetchSandingData();
+    return () => {
+      cancelled = true;
+    };
   }, [productId, onChange]);
 
-  // Handler cập nhật field trực tiếp vào state của trang cha
   const handleChange = (field: string, value: any) => {
     onChange((prev: any) => {
       const updated = { ...prev, [field]: value };
 
-      // Tự động tính toán lại Loss Weight: (Received + Solder) - (FilingDust + Finished)
-      if (
-        field === "receivedWeight" ||
-        field === "solderWeight" ||
-        field === "filingDustWeight" ||
-        field === "finishWeight"
-      ) {
-        const rec =
-          field === "receivedWeight"
-            ? Number(value) || 0
-            : Number(updated.receivedWeight) || 0;
-        const sol =
-          field === "solderWeight"
-            ? Number(value) || 0
-            : Number(updated.solderWeight) || 0;
-        const dust =
-          field === "filingDustWeight"
-            ? Number(value) || 0
-            : Number(updated.filingDustWeight) || 0;
-        const fin =
-          field === "finishWeight"
-            ? Number(value) || 0
-            : Number(updated.finishWeight) || 0;
-
-        const calculatedLoss = rec + sol - (dust + fin);
-        updated.lossWeight = Number(calculatedLoss.toFixed(3));
+      // Loss = (Received + Solder) - (FilingDust + Finished)
+      if (WEIGHT_FIELDS.includes(field)) {
+        const rec = Number(updated.receivedWeight) || 0;
+        const sol = Number(updated.solderWeight) || 0;
+        const dust = Number(updated.filingDustWeight) || 0;
+        const fin = Number(updated.finishWeight) || 0;
+        updated.lossWeight = Number((rec + sol - (dust + fin)).toFixed(3));
       }
 
       return updated;
@@ -137,176 +114,79 @@ export default function Sanding({ data, onChange }: SandingProps) {
   };
 
   return (
-    <div className="space-y-3 shadow-lg rounded-2xl p-5">
-      <div className="overflow-x-auto rounded-lg border border-gray-200">
-        <table className="w-full text-sm text-left text-gray-600">
-          <tbody className="divide-y divide-gray-100">
-            <React.Fragment>
-              {/* DÒNG TR 1: EMPLOYEE NAME & TIME */}
-              <tr className="bg-gray-50/70">
-                <td className="px-3 py-2.5 w-1/2" colSpan={2}>
-                  <div className="mb-1 bg-amber-50 rounded-sm">
-                    <span className="inline-block px-2 py-0.5 text-sm font-bold text-amber-900">
-                      Employee Name
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    value={data?.employName || ""}
-                    onChange={(e) => handleChange("employName", e.target.value)}
-                    placeholder="enter employee name..."
-                    className="w-full px-2.5 py-1.5 text-sm bg-white border-r-2 border-gray-300 rounded-sm focus:ring-1 focus:ring-amber-400 focus:outline-none font-medium"
-                  />
-                </td>
+    <GlassPanel loading={loading} className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <GlassCell label="Employee Name" htmlFor="sanding-name" loading={loading}>
+          <GlassInput
+            id="sanding-name"
+            type="text"
+            value={data?.employName || ""}
+            onChange={(e) => handleChange("employName", e.target.value)}
+            placeholder="Enter employee name..."
+            loading={loading}
+          />
+        </GlassCell>
 
-                <td className="px-3 py-2.5 w-1/2" colSpan={3}>
-                  <div className="mb-1 bg-amber-50 rounded-sm">
-                    <span className="inline-block px-2 py-0.5 text-sm font-bold text-amber-900">
-                      Time
-                    </span>
-                  </div>
-                  <input
-                    type="datetime-local"
-                    value={data?.time || ""}
-                    min={getMinDateTimeLocal()}
-                    onChange={(e) => handleChange("time", e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-sm bg-white border-r-2 border-gray-300 rounded focus:ring-1 focus:ring-amber-400 focus:outline-none font-medium font-mono"
-                  />
-                </td>
-              </tr>
-
-              {/* DÒNG TR 2: CÁC TRƯỜNG CÂN NẶNG */}
-              <tr className="bg-white hover:bg-amber-50/10 border-b-2 border-gray-200">
-                {/* Received Weight */}
-                <td className="px-2 py-2.5 w-[20%]">
-                  <div className="mb-1 bg-amber-50 rounded-sm">
-                    <span className="inline-block px-2 py-0.5 text-sm font-bold text-amber-900">
-                      Received
-                      <br />
-                      Weight (gr)
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={data?.receivedWeight ?? 0}
-                    onChange={(e) => {
-                      const sanitized = sanitizeNumericInput(e.target.value, {
-                        allowDecimal: true,
-                        allowEmpty: true,
-                      });
-                      handleChange(
-                        "receivedWeight",
-                        sanitized === "" ? 0 : Number(sanitized),
-                      );
-                    }}
-                    placeholder="0.0"
-                    className="w-full px-2 py-1.5 text-sm bg-white border-r-2 border-gray-300 rounded focus:ring-1 focus:ring-amber-400 focus:outline-none font-medium font-mono text-right"
-                  />
-                </td>
-
-                {/* Solder Weight */}
-                <td className="px-2 py-2.5 w-[20%]">
-                  <div className="mb-1 bg-amber-50 rounded-sm">
-                    <span className="inline-block px-2 py-0.5 text-sm font-bold text-amber-900">
-                      Solder <br />
-                      Weight (gr)
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={data?.solderWeight ?? 0}
-                    onChange={(e) => {
-                      const sanitized = sanitizeNumericInput(e.target.value, {
-                        allowDecimal: true,
-                        allowEmpty: true,
-                      });
-                      handleChange(
-                        "solderWeight",
-                        sanitized === "" ? 0 : Number(sanitized),
-                      );
-                    }}
-                    placeholder="0.0"
-                    className="w-full px-2 py-1.5 text-sm bg-white border-r-2 border-gray-300 rounded focus:ring-1 focus:ring-amber-400 focus:outline-none font-medium font-mono text-right"
-                  />
-                </td>
-
-                {/* Filing Dust Weight */}
-                <td className="px-2 py-2.5 w-[20%]">
-                  <div className="mb-1 bg-amber-50 rounded-sm">
-                    <span className="inline-block px-2 py-0.5 text-sm font-bold text-amber-900">
-                      Filing Dust
-                      <br /> Weight (gr)
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={data?.filingDustWeight ?? 0}
-                    onChange={(e) => {
-                      const sanitized = sanitizeNumericInput(e.target.value, {
-                        allowDecimal: true,
-                        allowEmpty: true,
-                      });
-                      handleChange(
-                        "filingDustWeight",
-                        sanitized === "" ? 0 : Number(sanitized),
-                      );
-                    }}
-                    placeholder="0.0"
-                    className="w-full px-2 py-1.5 text-sm bg-white border-r-2 border-gray-300 rounded focus:ring-1 focus:ring-amber-400 focus:outline-none font-medium font-mono text-right"
-                  />
-                </td>
-
-                {/* Finished Weight */}
-                <td className="px-2 py-2.5 w-[20%]">
-                  <div className="mb-1 bg-amber-50 rounded-sm">
-                    <span className="inline-block px-2 py-0.5 text-sm font-bold text-amber-900">
-                      Finished <br />
-                      Weight (gr)
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={data?.finishWeight ?? 0}
-                    onChange={(e) => {
-                      const sanitized = sanitizeNumericInput(e.target.value, {
-                        allowDecimal: true,
-                        allowEmpty: true,
-                      });
-                      handleChange(
-                        "finishWeight",
-                        sanitized === "" ? 0 : Number(sanitized),
-                      );
-                    }}
-                    placeholder="0.0"
-                    className="w-full px-2 py-1.5 text-sm bg-white border-r-2 border-gray-300 rounded focus:ring-1 focus:ring-amber-400 focus:outline-none font-medium font-mono text-right"
-                  />
-                </td>
-
-                {/* Loss Weight */}
-                <td className="px-2 py-2.5 w-[20%]">
-                  <div className="mb-1 bg-amber-50 rounded-sm">
-                    <span className="inline-block px-1.5 py-0.5 text-sm font-bold text-red-800 rounded">
-                      Loss <br />
-                      Weight (gr)
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    value={data?.lossWeight ?? 0}
-                    readOnly
-                    placeholder="0.0"
-                    className="w-full px-2 py-1.5 text-sm bg-gray-50 border-r-2 border-gray-300 rounded-sm focus:outline-none text-red-600 font-medium font-mono text-right cursor-not-allowed"
-                  />
-                </td>
-              </tr>
-            </React.Fragment>
-          </tbody>
-        </table>
+        <GlassCell label="Time" htmlFor="sanding-time">
+          <GlassInput
+            id="sanding-time"
+            type="datetime-local"
+            mono
+            value={data?.time || ""}
+            min={getMinDateTimeLocal()}
+            onChange={(e) => handleChange("time", e.target.value)}
+            loading={loading}
+          />
+        </GlassCell>
       </div>
-    </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <GlassCell label="Received Weight (gr)" htmlFor="sanding-received">
+          <GlassNumberInput
+            id="sanding-received"
+            value={data?.receivedWeight}
+            onValueChange={(n) => handleChange("receivedWeight", n)}
+            loading={loading}
+          />
+        </GlassCell>
+
+        <GlassCell label="Solder Weight (gr)" htmlFor="sanding-solder">
+          <GlassNumberInput
+            id="sanding-solder"
+            value={data?.solderWeight}
+            onValueChange={(n) => handleChange("solderWeight", n)}
+            loading={loading}
+          />
+        </GlassCell>
+
+        <GlassCell label="Filing Dust Weight (gr)" htmlFor="sanding-dust">
+          <GlassNumberInput
+            id="sanding-dust"
+            value={data?.filingDustWeight}
+            onValueChange={(n) => handleChange("filingDustWeight", n)}
+            loading={loading}
+          />
+        </GlassCell>
+
+        <GlassCell label="Finished Weight (gr)" htmlFor="sanding-finished">
+          <GlassNumberInput
+            id="sanding-finished"
+            value={data?.finishWeight}
+            onValueChange={(n) => handleChange("finishWeight", n)}
+            loading={loading}
+          />
+        </GlassCell>
+
+        <GlassCell label="Loss Weight (gr)" htmlFor="sanding-loss" tone="danger">
+          <GlassNumberInput
+            id="sanding-loss"
+            tone="danger"
+            readOnly
+            value={data?.lossWeight}
+            loading={loading}
+          />
+        </GlassCell>
+      </div>
+    </GlassPanel>
   );
 }

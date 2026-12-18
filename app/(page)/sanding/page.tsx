@@ -3,14 +3,29 @@
 import React, { useState } from "react";
 import Nav from "@/components/navigation";
 import MenuLeft from "@/components/menuleft";
-import Polishing from "@/components/polishing";
+import Sanding from "@/components/sanding";
 import OrderList from "@/components/order-list";
 import LabelContent from "@/components/labelProductName";
 import Fillter from "@/components/fillter";
 import Notification from "@/components/notification";
+import RenderFrame from "@/components/renderImage";
 
-import { Image, Sparkles, Download, Upload } from "lucide-react";
+import { Image, Sparkles, Download, Upload, X } from "lucide-react";
 
+// ⚠️ Trạng thái sản phẩm sau khi lưu bước Sanding – sửa cho đúng quy trình của bạn
+// (Polishing đang dùng 7).
+const SANDING_DONE_STATUS = 7;
+
+/* ---- Các lớp dùng chung cho hiệu ứng Liquid Glass (đồng bộ Sidebar & PolishingPage) ---- */
+const GLASS_EDGE =
+  "shadow-[0_8px_32px_rgba(120,80,0,0.12),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1px_0_rgba(255,255,255,0.25)]";
+
+const GLASS_CARD = `relative overflow-hidden rounded-3xl border border-white/60 bg-white/80 backdrop-blur-2xl backdrop-saturate-150 supports-backdrop-filter:bg-white/40 ${GLASS_EDGE}`;
+
+const GLASS_AMBER_BTN =
+  "group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl border border-white/50 bg-linear-to-b from-amber-300/90 to-amber-500/90 backdrop-blur-md backdrop-saturate-150 text-white select-none shadow-[0_6px_20px_rgba(245,158,11,0.45),inset_0_1px_0_rgba(255,255,255,0.7),inset_0_-1px_0_rgba(180,83,9,0.25)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:from-amber-300 hover:to-amber-500 hover:shadow-[0_10px_28px_rgba(245,158,11,0.55),inset_0_1px_0_rgba(255,255,255,0.85)] active:translate-y-0 active:scale-[0.97] cursor-pointer";
+
+// ==================== HELPERS ẢNH ====================
 function buildMediaImageUrl(rawPath?: string | null): string {
   if (!rawPath) return "";
 
@@ -86,26 +101,36 @@ function extractStoredMediaPath(uploadResult: any): string | null {
   return null;
 }
 
-export default function PolishingPage() {
-  // 1. STATE QUẢN LÝ DỮ LIỆU CHUNG CHO BẢNG POLISHING
-  const [polishingData, setPolishingData] = useState({
-    productId: 0,
+// "a.png, b.png" -> ["a.png", "b.png"]
+const parseImages = (value?: string | null): string[] =>
+  value
+    ? value
+        .split(",")
+        .map((img) => img.trim())
+        .filter(Boolean)
+    : [];
+
+// ==================== PAGE ====================
+export default function SandingPage() {
+  // 1. STATE DỮ LIỆU SANDING (khớp với component Sanding và bảng DB.Sanding)
+  const [sandingData, setSandingData] = useState({
+    productId: "" as string,
     employName: "",
     time: "",
-    receiveWeight: 0,
+    receivedWeight: 0,
+    solderWeight: 0,
+    filingDustWeight: 0,
     finishWeight: 0,
     lossWeight: 0,
-    gemLoss: 0,
-    polishingIMG: "",
+    sandingIMG: "",
   });
 
-  // 2. STATE QUẢN LÝ NHIỀU FILE ẢNH VÀ PREVIEW CHO POLISHING
+  // 2. STATE FILE ẢNH MỚI CHỌN + PREVIEW
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [productImagePreviews, setProductImagePreviews] = useState<string[]>(
     [],
   );
 
-  // Xử lý khi chọn file ảnh mới từ máy
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : [];
     if (files.length > 0) {
@@ -116,21 +141,15 @@ export default function PolishingPage() {
     e.target.value = "";
   };
 
-  // 3. HÀM XÓA ẢNH (Xóa file vật lý, cập nhật DB và reset state ảnh)
+  // 3. XÓA ẢNH
   const handleRemoveImage = async (index: number) => {
     try {
-      const existingImages = polishingData.polishingIMG
-        ? polishingData.polishingIMG
-            .split(",")
-            .map((img) => img.trim())
-            .filter(Boolean)
-        : [];
+      const existingImages = parseImages(sandingData.sandingIMG);
 
-      // Nếu bấm xóa ảnh cũ đã lưu trên DB / media storage
+      // Xóa ảnh đã lưu trên DB / storage
       if (index < existingImages.length) {
         const rawImgToDelete = existingImages[index];
 
-        // 1. Gọi API xóa file vật lý
         const deleteRes = await fetch("/api/deleteImage", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -148,19 +167,13 @@ export default function PolishingPage() {
           );
         }
 
-        // 2. Cập nhật lại chuỗi ảnh trong DB của Polishing
         existingImages.splice(index, 1);
-        const newPolishingIMG = existingImages.join(",");
+        const newSandingIMG = existingImages.join(",");
 
-        const updatePayload = {
-          ...polishingData,
-          polishingIMG: newPolishingIMG,
-        };
-
-        const dbRes = await fetch("/api/polishing", {
+        const dbRes = await fetch("/api/sanding", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(updatePayload),
+          body: JSON.stringify({ ...sandingData, sandingIMG: newSandingIMG }),
         });
 
         if (!dbRes.ok) {
@@ -171,15 +184,12 @@ export default function PolishingPage() {
         const dbResult = await dbRes.json();
 
         if (dbResult.success) {
-          setPolishingData((prev) => ({
-            ...prev,
-            polishingIMG: newPolishingIMG,
-          }));
+          setSandingData((prev) => ({ ...prev, sandingIMG: newSandingIMG }));
         } else {
           alert("Error updating DB after deleting image: " + dbResult.error);
         }
       } else {
-        // Nếu xóa ảnh mới chọn tạm (chưa bấm Save)
+        // Xóa ảnh mới chọn tạm (chưa bấm Save)
         const fileIndex = index - existingImages.length;
         const previewToRevoke = productImagePreviews[fileIndex];
         if (previewToRevoke?.startsWith("blob:")) {
@@ -197,62 +207,47 @@ export default function PolishingPage() {
     }
   };
 
-  // 4. HÀM CLICK NÚT SAVE: THỰC HIỆN UPLOAD ẢNH & UPSERT DB TRANG POLISHING
+  // 4. SAVE: UPLOAD ẢNH + UPSERT DB SANDING
   const handleSaveProcess = async () => {
     try {
-      if (!polishingData.productId) {
+      if (!sandingData.productId) {
         alert("Please enter the Product ID before saving!!");
         return;
       }
 
       const realTimeTimestamp = new Date().toISOString();
+      const uploadedImagePaths: string[] = parseImages(sandingData.sandingIMG);
 
-      let uploadedImagePaths: string[] = polishingData.polishingIMG
-        ? polishingData.polishingIMG
-            .split(",")
-            .map((img) => img.trim())
-            .filter(Boolean)
-        : [];
+      // Upload các file ảnh mới vào thư mục "products"
+      for (const file of selectedFiles) {
+        const uploadFormData = new FormData();
+        uploadFormData.append("file", file);
+        uploadFormData.append("folder", "products");
 
-      // Upload các file ảnh mới chọn vào thư mục con "products"
-      if (selectedFiles.length > 0) {
-        for (const file of selectedFiles) {
-          const uploadFormData = new FormData();
-          uploadFormData.append("file", file);
-          uploadFormData.append("folder", "products");
+        const uploadRes = await fetch("/api/uploadImage", {
+          method: "POST",
+          body: uploadFormData,
+        });
 
-          const uploadRes = await fetch("/api/uploadImage", {
-            method: "POST",
-            body: uploadFormData,
-          });
+        const uploadResult = await uploadRes.json();
+        const storedPath = uploadResult.success
+          ? extractStoredMediaPath(uploadResult)
+          : null;
 
-          const uploadResult = await uploadRes.json();
-          const storedPath = uploadResult.success
-            ? extractStoredMediaPath(uploadResult)
-            : null;
-
-          if (uploadResult.success && storedPath) {
-            uploadedImagePaths.push(storedPath);
-          } else {
-            alert("Error uploading image: " + uploadResult.error);
-            return;
-          }
+        if (uploadResult.success && storedPath) {
+          uploadedImagePaths.push(storedPath);
+        } else {
+          alert("Error uploading image: " + uploadResult.error);
+          return;
         }
       }
 
-      const finalPolishingImg = Array.from(new Set(uploadedImagePaths)).join(
-        ",",
-      );
+      const finalSandingImg = Array.from(new Set(uploadedImagePaths)).join(",");
 
-      const payload = {
-        ...polishingData,
-        polishingIMG: finalPolishingImg,
-      };
-
-      const response = await fetch("/api/polishing", {
+      const response = await fetch("/api/sanding", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...sandingData, sandingIMG: finalSandingImg }),
       });
 
       if (!response.ok) {
@@ -268,8 +263,8 @@ export default function PolishingPage() {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              productID: polishingData.productId,
-              productStatus: 7,
+              productID: sandingData.productId,
+              productStatus: SANDING_DONE_STATUS,
             }),
           });
 
@@ -277,7 +272,7 @@ export default function PolishingPage() {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              productId: polishingData.productId,
+              productId: sandingData.productId,
               timestamp: realTimeTimestamp,
             }),
           });
@@ -285,158 +280,203 @@ export default function PolishingPage() {
           console.error("Error updating product status or logging:", statusErr);
         }
 
-        alert("Save Polishing Successfully!");
+        alert("Save Sanding Successfully!");
 
         productImagePreviews.forEach((url) => {
-          if (url.startsWith("blob:")) {
-            URL.revokeObjectURL(url);
-          }
+          if (url.startsWith("blob:")) URL.revokeObjectURL(url);
         });
-        setPolishingData((prev) => ({
-          ...prev,
-          polishingIMG: finalPolishingImg,
-        }));
+        setSandingData((prev) => ({ ...prev, sandingIMG: finalSandingImg }));
         setSelectedFiles([]);
         setProductImagePreviews([]);
       } else {
-        alert("Error saving Polishing DB: " + result.error);
+        alert("Error saving Sanding DB: " + result.error);
       }
     } catch (error: any) {
-      console.error("Error Save Polishing Process:", error);
+      console.error("Error Save Sanding Process:", error);
       alert("A system connection error has occurred: " + error.message);
     }
   };
 
-  // Tổng hợp danh sách ảnh hiển thị qua /api/images?path=...
-  const existingImages = polishingData.polishingIMG
-    ? polishingData.polishingIMG
-        .split(",")
-        .map((img) => img.trim())
-        .filter(Boolean)
-    : [];
-
-  const rawImagesToShow = [
-    ...existingImages.map((img) => buildMediaImageUrl(img)),
-    ...productImagePreviews,
-  ].filter(Boolean);
-
-  const allImagesToShow = Array.from(new Set(rawImagesToShow));
+  // Danh sách ảnh hiển thị: ảnh đã lưu (qua /api/images?path=...) + ảnh preview mới chọn
+  const existingImages = parseImages(sandingData.sandingIMG);
+  const allImagesToShow = Array.from(
+    new Set(
+      [
+        ...existingImages.map((img) => buildMediaImageUrl(img)),
+        ...productImagePreviews,
+      ].filter(Boolean),
+    ),
+  );
 
   return (
-    <div className="min-h-screen bg-white text-gray-800 font-sans">
-      {/* 1. Thanh Navigation trên cùng */}
+    <div className="relative min-h-screen overflow-x-clip bg-linear-to-br from-amber-50/75 via-stone-50 to-orange-50/65 font-sans text-gray-800">
+      {/* Ambient blobs cho hiệu ứng kính mờ */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -top-28 -left-24 h-96 w-96 rounded-full bg-amber-300/25 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed right-0 bottom-0 h-96 w-96 rounded-full bg-orange-200/30 blur-3xl"
+      />
+
       <Nav />
-      <div className="pt-24 max-w-350 mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+      <div className="relative mx-auto max-w-350 space-y-6 px-4 pt-24 sm:px-6 lg:px-8">
         <Notification />
         <Fillter />
 
-        {/* Menu Left */}
         <div className="ml-64">
           <MenuLeft />
         </div>
 
-        {/* 2. Nội dung chính chia bố cục 2 cột */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* CỘT TRÁI: Order List */}
-          <div className="lg:col-span-4 flex flex-col gap-6">
+          <div className="flex flex-col gap-6 lg:col-span-4">
             <OrderList />
           </div>
 
-          {/* CỘT PHẢI: Product Name Header + Các Process + Picture Frame */}
-          <div className="lg:col-span-8 space-y-6">
-            {/* Khung Header Product Name */}
+          {/* CỘT PHẢI */}
+          <div className="space-y-6 lg:col-span-8">
             <LabelContent />
 
-            {/* Các thành phần quy trình sản xuất */}
-            <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200 flex flex-col gap-6">
-              <div className="flex items-center justify-between pb-1.5 sm:pb-2 border-b border-amber-200 mb-2.5 sm:mb-3">
-                <h3 className="text-lg sm:text-2xl font-bold text-amber-900 flex items-center gap-1.5 sm:gap-2">
-                  <Sparkles className="w-4 h-4 sm:w-6 sm:h-6 shrink-0" />
-                  <span>Polishing Process</span>
-                </h3>
-              </div>
+            <div className={`${GLASS_CARD} flex flex-col gap-6 p-6`}>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-3xl bg-linear-to-br from-white/65 via-white/10 to-amber-200/20"
+              />
 
-              {/* Truyền state polishingData và hàm cập nhật xuống component con */}
-              <Polishing data={polishingData} onChange={setPolishingData} />
+              <div className="relative flex flex-col gap-6">
+                <div className="mb-1 flex items-center justify-between border-b border-white/60 pb-3.5">
+                  <div className="flex items-center gap-3">
+                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/50 bg-linear-to-b from-amber-300 to-amber-500 text-white shadow-[0_4px_14px_rgba(245,158,11,0.45),inset_0_1px_0_rgba(255,255,255,0.7)]">
+                      <Sparkles className="h-5 w-5" strokeWidth={2.25} />
+                    </div>
+                    <h3 className="text-lg font-bold uppercase tracking-tight text-gray-900 sm:text-2xl">
+                      Sanding Process
+                    </h3>
+                  </div>
+                </div>
 
-              {/* --- PICTURE FRAME & UPLOAD ANH --- */}
-              <div className="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-200">
-                <h4 className="text-xs sm:text-sm font-bold text-amber-900 mb-2 sm:mb-3 flex items-center gap-1.5 sm:gap-2">
-                  <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-amber-500 shrink-0" />
-                  <span>Product Progress Images</span>
-                </h4>
+                {/* Form Sanding + ảnh render */}
+                <Sanding data={sandingData} onChange={setSandingData} />
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 p-3 sm:p-4 bg-amber-50/30 rounded-xl border border-dashed border-amber-300">
-                  {/* Khung hiển thị ảnh Preview */}
-                  <div className="flex flex-wrap gap-2 sm:gap-3 shrink-0">
-                    {allImagesToShow.length > 0 ? (
-                      allImagesToShow.map((imgSrc, index) => (
-                        <div
-                          key={index}
-                          className="w-24 h-24 sm:w-36 sm:h-36 bg-white rounded-lg border border-gray-200 flex items-center justify-center overflow-hidden shrink-0 shadow-sm relative group"
-                        >
-                          <img
-                            src={imgSrc}
-                            alt={`Polishing Preview ${index}`}
-                            className="w-full h-full object-cover"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveImage(index)}
-                            className="absolute top-1 right-1 bg-red-600 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity text-xs cursor-pointer"
-                            title="Xóa ảnh"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="w-24 h-24 sm:w-36 sm:h-36 bg-white rounded-lg border border-gray-200 flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
-                        <div className="text-center p-1.5 sm:p-2">
-                          <Image className="w-12 h-12 sm:w-20 sm:h-20 opacity-30 mx-auto" />
-                          <span className="text-[10px] sm:text-[11px] text-gray-500 font-medium">
-                            No Image
-                          </span>
-                        </div>
-                      </div>
-                    )}
+                <div className="flex items-center gap-4 rounded-2xl border border-white/65 bg-white/45 p-4 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+                  <RenderFrame
+                    productId={sandingData.productId || null}
+                    size={160}
+                    fileName={`render-${sandingData.productId}`}
+                  />
+                  <div>
+                    <span className="block text-sm font-bold text-amber-900">
+                      Render Image
+                    </span>
+                    <span className="text-xs text-gray-500">
+                      3D reference frame for sanding check
+                    </span>
+                  </div>
+                </div>
+
+                {/* --- UPLOAD ẢNH TIẾN TRÌNH --- */}
+                <div className="mt-2 border-t border-white/60 pt-5">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-900 sm:text-sm">
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.65)]" />
+                      <span>Product Progress Images</span>
+                    </h4>
+                    <span className="rounded-full border border-white/65 bg-white/55 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+                      {allImagesToShow.length}
+                    </span>
                   </div>
 
-                  {/* Phần thao tác chọn file */}
-                  <div className="flex-1 min-w-0 flex flex-col justify-center">
-                    <p className="text-xs sm:text-sm font-medium text-gray-700 mb-0.5 sm:mb-1">
-                      Upload design photo or jewelry blueprint
-                    </p>
-                    <p className="text-[11px] sm:text-xs text-gray-500 mb-2 sm:mb-3">
-                      Support PNG, JPG, WEBP up to 10MB.
-                    </p>
+                  <div className="flex flex-col gap-4 rounded-2xl border border-dashed border-amber-300/80 bg-white/40 p-4 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] sm:flex-row sm:items-center sm:gap-6">
+                    <div className="flex shrink-0 flex-wrap gap-3">
+                      {allImagesToShow.length > 0 ? (
+                        allImagesToShow.map((imgSrc, index) => (
+                          <div
+                            key={index}
+                            className="group relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/75 bg-white/70 shadow-[0_6px_18px_rgba(120,80,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-300/90 sm:h-36 sm:w-36"
+                          >
+                            <img
+                              src={imgSrc}
+                              alt={`Sanding Preview ${index}`}
+                              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImage(index)}
+                              className="absolute top-1.5 right-1.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-white/50 bg-red-600/90 text-white opacity-0 backdrop-blur-sm shadow-sm transition-all hover:scale-105 hover:bg-red-600 group-hover:opacity-100"
+                              title="Xóa ảnh"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/70 bg-white/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] sm:h-36 sm:w-36">
+                          <div className="p-2 text-center">
+                            <Image className="mx-auto h-12 w-12 text-amber-700/35 sm:h-16 sm:w-16" />
+                            <span className="mt-1 block text-[10px] font-semibold text-gray-500 sm:text-[11px]">
+                              No Image
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
 
-                    <label className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 sm:py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-medium rounded-lg cursor-pointer shadow-sm transition-colors w-fit max-w-full gap-1.5 sm:gap-2">
-                      <Upload className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-                      <span className="truncate">Choose Image File</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="hidden"
-                        onChange={handleImageChange}
-                      />
-                    </label>
+                    <div className="flex min-w-0 flex-1 flex-col justify-center">
+                      <p className="mb-0.5 text-xs font-semibold text-gray-800 sm:text-sm">
+                        Upload design photo or jewelry blueprint
+                      </p>
+                      <p className="mb-3 text-[11px] text-gray-500 sm:text-xs">
+                        Support PNG, JPG, WEBP up to 10MB.
+                      </p>
+
+                      <label
+                        className={`${GLASS_AMBER_BTN} w-fit max-w-full px-4 py-2 text-xs sm:text-sm`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-3 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/50 to-transparent"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-linear-to-r from-transparent via-white/60 to-transparent opacity-0 transition-all duration-700 ease-out group-hover:left-[130%] group-hover:opacity-100"
+                        />
+                        <Upload className="relative h-4 w-4 shrink-0" />
+                        <span className="relative truncate">
+                          Choose Image File
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          className="hidden"
+                          onChange={handleImageChange}
+                        />
+                      </label>
+                    </div>
                   </div>
                 </div>
               </div>
-              {/* ---------------------------------- */}
             </div>
 
-            {/* Action Button: Nút Save tích hợp sẵn ở component cha */}
-            <div className="flex justify-end mt-6 pt-4 border-t border-gray-200">
+            {/* Nút Save */}
+            <div className="mt-6 flex justify-end border-t border-white/60 pt-5">
               <button
                 type="button"
                 onClick={handleSaveProcess}
-                className="inline-flex items-center gap-2 px-6 py-2.5 mb-20 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white text-sm font-semibold rounded-lg shadow-sm transition-all duration-200 focus:ring-2 focus:ring-amber-400 focus:outline-none cursor-pointer"
+                className={`${GLASS_AMBER_BTN} mb-20 px-6 py-2.5 text-sm`}
               >
-                <Download className="h-4 w-4" />
-                Save Process
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-3 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/50 to-transparent"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-linear-to-r from-transparent via-white/60 to-transparent opacity-0 transition-all duration-700 ease-out group-hover:left-[130%] group-hover:opacity-100"
+                />
+                <Download className="relative h-4 w-4 shrink-0" />
+                <span className="relative">Save Process</span>
               </button>
             </div>
           </div>

@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { ImageOff } from "lucide-react";
+import { GlassPanel, GlassSectionTitle, GlassSpinner, cx } from "@/components/ui/glass";
 
 interface PictureFrameProps {
   designImg?: string;
@@ -63,7 +65,7 @@ const STATUS_TO_STAGE_CONFIG: Record<number, StageTableConfig> = {
     ],
   },
   7: {
-    endpoint: "/api/settingGems",
+    endpoint: "/api/settingGem",
     imageFields: [
       "settingGemImg",
       "settingGemIMG",
@@ -90,7 +92,7 @@ const STATUS_TO_STAGE_CONFIG: Record<number, StageTableConfig> = {
     label: "Polishing",
     fallbackStages: [
       {
-        endpoint: "/api/settingGems",
+        endpoint: "/api/settingGem",
         imageFields: [
           "settingGemImg",
           "settingGemIMG",
@@ -122,7 +124,7 @@ const STATUS_TO_STAGE_CONFIG: Record<number, StageTableConfig> = {
         label: "Polishing",
       },
       {
-        endpoint: "/api/settingGems",
+        endpoint: "/api/settingGem",
         imageFields: [
           "settingGemImg",
           "settingGemIMG",
@@ -154,7 +156,7 @@ const STATUS_TO_STAGE_CONFIG: Record<number, StageTableConfig> = {
         label: "Polishing",
       },
       {
-        endpoint: "/api/settingGems",
+        endpoint: "/api/settingGem",
         imageFields: [
           "settingGemImg",
           "settingGemIMG",
@@ -464,6 +466,62 @@ async function fetchJsonQuietly(
   }
 }
 
+// Ô ảnh kính: tự xử lý ảnh lỗi và trạng thái trống
+function GlassImageSlot({
+  src,
+  alt,
+  fit = "contain",
+  loading = false,
+  loadingText = "Loading...",
+  emptyText,
+  className = "",
+}: {
+  src: string;
+  alt: string;
+  fit?: "contain" | "cover";
+  loading?: boolean;
+  loadingText?: string;
+  emptyText: string;
+  className?: string;
+}) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [src]);
+
+  return (
+    <div
+      className={cx(
+        "relative flex w-full items-center justify-center overflow-hidden rounded-2xl border border-white/70 bg-white/45 p-1.5",
+        "shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_rgba(120,80,0,0.06)]",
+        className,
+      )}
+    >
+      {loading ? (
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-700">
+          <GlassSpinner />
+          {loadingText}
+        </span>
+      ) : src && !broken ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          onError={() => setBroken(true)}
+          className={cx(
+            "h-full w-full rounded-xl",
+            fit === "cover" ? "object-cover" : "object-contain",
+          )}
+        />
+      ) : (
+        <span className="flex flex-col items-center gap-1.5 text-center text-xs font-semibold text-amber-700/50">
+          <ImageOff size={22} strokeWidth={1.5} />
+          {broken ? "Image failed to load" : emptyText}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export default function PictureFrame({
   designImg = "",
   statusImg = "",
@@ -642,76 +700,53 @@ export default function PictureFrame({
   );
 
   return (
-    <div className="space-y-6 w-full mx-auto p-4 bg-white rounded-xl shadow-sm border border-gray-100 mt-6">
+    <GlassPanel
+      loading={isLoadingStatus}
+      className="space-y-4"
+      panelClassName="mx-auto mt-6 w-full"
+    >
       {/* Khối 2 ảnh thiết kế & trạng thái */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Ảnh thiết kế */}
-        <div className="flex flex-col gap-2 p-3 bg-gray-50 rounded-lg border border-gray-200/80">
-          <h5 className="text-sm font-semibold text-amber-900 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-amber-500" />
-            Design Image
-          </h5>
-          <div className="relative aspect-square w-full overflow-hidden rounded-md bg-gray-200/60 border border-gray-200 flex items-center justify-center text-gray-400">
-            {resolvedDesignSrc ? (
-              <img
-                src={resolvedDesignSrc}
-                alt="Design Image"
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <span className="text-xs italic">No design image available</span>
-            )}
-          </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div>
+          <GlassSectionTitle>Design Image</GlassSectionTitle>
+          <GlassImageSlot
+            src={resolvedDesignSrc}
+            alt="Design Image"
+            fit="cover"
+            emptyText="No design image available"
+            className="aspect-square"
+          />
         </div>
 
-        {/* Ảnh trạng thái */}
-        <div className="flex flex-col gap-2 p-3 bg-gray-50 rounded-lg border border-gray-200/80">
-          <h5 className="text-sm font-semibold text-amber-900 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-amber-500" />
+        <div>
+          <GlassSectionTitle loading={isLoadingStatus}>
             Status Image
-          </h5>
-          <div className="relative aspect-square w-full overflow-hidden rounded-md bg-white border border-gray-200 flex items-center justify-center p-2 text-gray-400">
-            {isLoadingStatus ? (
-              <span className="text-xs italic text-amber-700">
-                Loading status image...
-              </span>
-            ) : resolvedStatusSrc ? (
-              <img
-                src={resolvedStatusSrc}
-                alt={`Status Image ${productId || ""}`}
-                className="max-w-full max-h-full w-full h-full object-contain"
-              />
-            ) : (
-              <span className="text-xs italic">
-                {productId
-                  ? "No status image available"
-                  : "Select a product from Order List"}
-              </span>
-            )}
-          </div>
+          </GlassSectionTitle>
+          <GlassImageSlot
+            src={resolvedStatusSrc}
+            alt={`Status Image ${productId || ""}`}
+            loading={isLoadingStatus}
+            loadingText="Loading status image..."
+            emptyText={
+              productId
+                ? "No status image available"
+                : "Select a product from Order List"
+            }
+            className="aspect-square"
+          />
         </div>
       </div>
 
-      {/* Khối sơ đồ vị trí các loại đá */}
-      <div className="flex flex-col gap-2 p-3 bg-gray-50 rounded-lg border border-gray-200/80">
-        <h5 className="text-sm font-semibold text-amber-900 flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-amber-500" />
-          Gem Position Diagram
-        </h5>
-        <div className="relative min-h-55 w-full h-125 overflow-hidden rounded-md bg-gray-200/60 border border-gray-200 flex items-center justify-center text-gray-400">
-          {resolvedStoneSrc ? (
-            <img
-              src={resolvedStoneSrc}
-              alt="Gem Position Diagram"
-              className="w-full h-full object-contain"
-            />
-          ) : (
-            <span className="text-xs italic">
-              No gem position diagram available
-            </span>
-          )}
-        </div>
+      {/* Sơ đồ vị trí các loại đá */}
+      <div>
+        <GlassSectionTitle>Gem Position Diagram</GlassSectionTitle>
+        <GlassImageSlot
+          src={resolvedStoneSrc}
+          alt="Gem Position Diagram"
+          emptyText="No gem position diagram available"
+          className="h-80 sm:h-125"
+        />
       </div>
-    </div>
+    </GlassPanel>
   );
 }

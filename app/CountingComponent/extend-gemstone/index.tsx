@@ -6,6 +6,16 @@ import { Gem } from "lucide-react";
 import { SideStoneItem, GemItem } from "@/types";
 import { getGemPrice } from "@/lib/costGemType";
 
+/* ---- Các lớp dùng chung cho hiệu ứng Liquid Glass (đồng bộ Sidebar) ---- */
+const GLASS_EDGE =
+  "shadow-[0_8px_32px_rgba(120,80,0,0.12),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1px_0_rgba(255,255,255,0.25)]";
+
+const GLASS_PANEL =
+  "rounded-2xl border border-white/60 bg-white/45 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_4px_16px_rgba(120,80,0,0.06)]";
+
+const GLASS_READONLY_INPUT =
+  "w-full rounded-xl border border-white/65 bg-white/50 px-2.5 py-1.5 text-xs font-medium text-gray-700 backdrop-blur-sm shadow-[inset_0_1px_2px_rgba(120,80,0,0.05),0_1px_0_rgba(255,255,255,0.8)] outline-none cursor-not-allowed";
+
 function StoneFormContent() {
   // 1. Lấy productId trực tiếp từ URL Search Params (?productId=...)
   const searchParams = useSearchParams();
@@ -123,69 +133,92 @@ function StoneFormContent() {
   }, [sqlGemstoneData]);
 
   return (
-    <div className="max-w-4xl mx-auto bg-white border border-amber-200/80 rounded-2xl shadow-xs p-6 space-y-6">
-      {/* HEADER */}
-      <div className="flex items-center justify-between border-b border-amber-200/60 pb-3">
-        <h2 className="text-base font-bold text-amber-950 uppercase tracking-tight flex items-center gap-2">
-          <Gem className="w-4 h-4 text-amber-600" />
-          Gem Details
-        </h2>
-      </div>
+    <div
+      className={`relative mx-auto max-w-4xl overflow-hidden rounded-3xl border border-white/60 bg-white/85 p-5 backdrop-blur-2xl backdrop-saturate-150 supports-backdrop-filter:bg-white/40 sm:p-6 ${GLASS_EDGE} space-y-5`}
+    >
+      {/* Lớp ánh sáng khuếch tán phủ mặt kính */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-3xl bg-linear-to-br from-white/65 via-white/10 to-amber-200/20"
+      />
 
-      <div className="space-y-6">
+      <div className="relative space-y-5">
+        {/* HEADER */}
+        <div className="flex items-center justify-between border-b border-white/60 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="grid h-9 w-9 place-items-center rounded-xl border border-white/50 bg-linear-to-b from-amber-300 to-amber-500 text-white shadow-[0_4px_14px_rgba(245,158,11,0.45),inset_0_1px_0_rgba(255,255,255,0.7)]">
+              <Gem className="h-4.5 w-4.5" strokeWidth={2.25} />
+            </div>
+            <div>
+              <h2 className="text-base font-bold uppercase tracking-tight text-gray-900">
+                Gem Details
+              </h2>
+              <p className="text-[11px] font-semibold text-amber-700/90">
+                Side Stones Summary
+              </p>
+            </div>
+          </div>
+
+          <span className="rounded-full border border-white/60 bg-white/50 px-3 py-1 text-[11px] font-bold text-amber-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+            {sqlGemstoneData.length} record(s)
+          </span>
+        </div>
+
         {/* 1. BẢNG SIDE STONES */}
-        <div className="border border-gray-300 rounded-xl overflow-hidden shadow-2xs bg-white">
+        <div className={`overflow-hidden ${GLASS_PANEL}`}>
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-xs text-left">
+            <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="bg-amber-50/50 text-amber-950 font-bold uppercase tracking-wider border-b border-gray-300">
-                  <th className="p-2.5 border-r border-gray-300 w-1/4">
+                <tr className="border-b border-white/60 bg-amber-100/40 text-[11px] font-bold uppercase tracking-wider text-amber-900/90">
+                  <th className="w-1/4 border-r border-white/50 px-3.5 py-3">
                     Shape
                   </th>
-                  <th className="p-2.5 border-r border-gray-300 w-1/4">Type</th>
-                  <th className="p-2.5 border-r border-gray-300 w-1/4">
+                  <th className="w-1/4 border-r border-white/50 px-3.5 py-3">
+                    Type
+                  </th>
+                  <th className="w-1/4 border-r border-white/50 px-3.5 py-3">
                     Quantity
                   </th>
-                  <th className="p-2.5 w-1/4">Cost</th>
+                  <th className="w-1/4 px-3.5 py-3">Cost</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
+              <tbody className="divide-y divide-white/50">
                 {sideStones.map((item: SideStoneItem) => (
                   <tr
                     key={item.shape}
-                    className="hover:bg-amber-50/30 transition-colors"
+                    className="transition-colors duration-200 hover:bg-white/45"
                   >
-                    <td className="p-2.5 font-bold text-sm text-gray-800 bg-slate-50/50 border-r border-gray-200 align-middle">
+                    <td className="border-r border-white/50 bg-white/25 px-3.5 py-2.5 align-middle text-sm font-bold text-gray-800">
                       {item.shape}
                     </td>
                     {/* Gem Type */}
-                    <td className="p-1.5 align-middle">
+                    <td className="border-r border-white/50 p-2 align-middle">
                       <input
                         type="text"
                         readOnly
                         value={item.type || ""}
                         placeholder="Gem type..."
-                        className="w-full px-2 py-1.5 border-r-2 border-gray-300 rounded-sm bg-gray-50 outline-none text-left text-gray-700 cursor-not-allowed font-medium text-xs"
+                        className={`${GLASS_READONLY_INPUT} text-left`}
                       />
                     </td>
                     {/* Quantity */}
-                    <td className="p-1.5 align-middle">
+                    <td className="border-r border-white/50 p-2 align-middle">
                       <input
                         type="text"
                         readOnly
                         value={item.qty ?? ""}
                         placeholder="0"
-                        className="w-full px-2 py-1.5  border-r-2 border-gray-300 rounded-sm outline-none text-right font-mono font-medium bg-gray-50 text-xs"
+                        className={`${GLASS_READONLY_INPUT} text-right font-mono`}
                       />
                     </td>
                     {/* Cost */}
-                    <td className="p-1.5 align-middle">
+                    <td className="p-2 align-middle">
                       <input
                         type="text"
                         value={item.cost}
                         readOnly
                         placeholder="0"
-                        className="w-full px-2 py-1.5  rounded-sm ring-amber-500/40 outline-none text-right font-mono font-medium text-amber-700 text-xs bg-white"
+                        className="w-full cursor-not-allowed rounded-xl border border-amber-200/70 bg-amber-50/55 px-2.5 py-1.5 text-right font-mono text-xs font-bold text-amber-800 backdrop-blur-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] outline-none"
                       />
                     </td>
                   </tr>
@@ -203,7 +236,9 @@ export default function StoneDetailsForm() {
   return (
     <Suspense
       fallback={
-        <div className="p-4 text-center text-sm text-gray-500">
+        <div
+          className={`mx-auto max-w-4xl rounded-3xl border border-white/60 bg-white/50 p-6 text-center text-sm font-semibold text-amber-800 backdrop-blur-xl ${GLASS_EDGE}`}
+        >
           Loading Stone Details...
         </div>
       }

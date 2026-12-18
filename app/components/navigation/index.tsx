@@ -6,7 +6,19 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/store";
 import { loginSuccess, logout } from "@/service/acc/authslice";
-import { LogOut, ChevronDown, Settings } from "lucide-react";
+import { LogOut, ChevronDown, Settings, LogIn } from "lucide-react";
+
+// Tiêu đề theo đường dẫn: thêm trang mới chỉ cần thêm một dòng
+const PAGE_TITLES: Record<string, string> = {
+  "/": "LI-IN JEWELRY",
+  "/counting": "COUNTING DEPARTMENT",
+  "/customer": "ORDER INFORMATION",
+  "/order": "Order Initialization",
+  "/design3D": "3D Design Management",
+  "/printing": "Printing 3D Management",
+  "/CNC": "CNC/R&D Management",
+};
+const DEFAULT_TITLE = "ORDER MANAGEMENT";
 
 export default function NavPage() {
   const pathname = usePathname();
@@ -18,6 +30,7 @@ export default function NavPage() {
   );
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   // 1. TỰ ĐỘNG KHÔI PHỤC PHIÊN ĐĂNG NHẬP TỪ LOCALSTORAGE KHI LOAD TRANG
@@ -41,79 +54,105 @@ export default function NavPage() {
     }
   }, [dispatch, isAuthenticated]);
 
-  // 2. TỰ ĐỘNG ĐÓNG DROPDOWN KHI CLICK RA NGOÀI
+  // 2. TỰ ĐỘNG ĐÓNG DROPDOWN KHI CLICK RA NGOÀI HOẶC NHẤN ESC
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setIsMenuOpen(false);
       }
     };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsMenuOpen(false);
+    };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
   }, []);
 
-  // 3. XỬ LÝ LOGOUT
+  // 3. THANH NAV ĐẬM LÊN KHI CUỘN TRANG (để chữ phía sau không làm rối)
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // 4. XỬ LÝ LOGOUT
   const handleLogout = () => {
     dispatch(logout());
     localStorage.removeItem("acc_current_user");
+    localStorage.removeItem("amber_current_user");
     setIsMenuOpen(false);
     router.push("/");
   };
 
-  const isCustomerPage = pathname === "/customer";
   const isHomePage = pathname === "/";
-  const isAccountingPage = pathname === "/counting";
-  const isOrderPage = pathname === "/order";
-  const isDesignPage = pathname === "/design3D";
-  const isPrintingPage = pathname === "/printing";
-  const isCNC = pathname === "/CNC";
+  const title = PAGE_TITLES[pathname] ?? DEFAULT_TITLE;
+
   return (
-    <nav className="fixed top-0 left-0 w-full z-50 bg-white border-b-2 border-amber-400/80 shadow-sm">
-      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-16 sm:h-20 relative flex items-center justify-between gap-2">
-        {/* Góc trái: Logo */}
-        <div className="flex items-center space-x-2 sm:space-x-3 z-10 shrink-0">
-          <Link href="/">
+    <nav
+      className={`fixed inset-x-0 top-0 z-40 rounded-b-3xl border-b border-white/60 backdrop-blur-2xl backdrop-saturate-150
+        transition-all duration-500 ease-out
+        ${
+          scrolled
+            ? "bg-white/75 shadow-[0_12px_40px_rgba(120,80,0,0.18),inset_0_-1px_0_rgba(255,255,255,0.75)]"
+            : "bg-white/55 shadow-[0_8px_32px_rgba(120,80,0,0.10),inset_0_-1px_0_rgba(255,255,255,0.75)]"
+        }`}
+    >
+      {/* Vệt sáng khuếch tán phủ lên mặt kính */}
+      <span className="pointer-events-none absolute inset-0 rounded-b-3xl bg-linear-to-br from-white/65 via-white/10 to-amber-200/20" />
+
+      {/* Đường viền sáng hổ phách dưới đáy */}
+      <span className="pointer-events-none absolute inset-x-8 bottom-0 h-px bg-linear-to-r from-transparent via-amber-400/70 to-transparent" />
+
+      <div className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:h-20 sm:px-6 lg:px-8">
+        {/* Góc trái: Logo (nếu nút ☰ nằm trong MenuLeft, canh nó theo top-3 sm:top-5 h-10 để khớp tâm nav) */}
+        <div className="z-10 flex shrink-0 items-center gap-2 sm:gap-3">
+          <Link
+            href="/"
+            className="group rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/80"
+          >
             <img
               src="/LOGO-LIIN.jpg"
               alt="LI-IN JEWELRY"
-              className="h-12 sm:h-20 w-auto object-contain mix-blend-multiply contrast-125 cursor-pointer"
+              className="h-11 w-auto cursor-pointer object-contain contrast-125 mix-blend-multiply transition-transform duration-300 group-hover:scale-105 sm:h-16"
             />
           </Link>
         </div>
 
         {/* Tiêu đề căn giữa */}
-        <div className="flex-1 min-w-0 px-1 sm:px-28 flex items-center justify-center pointer-events-none">
+        <div className="pointer-events-none flex min-w-0 flex-1 items-center justify-center px-1 sm:px-28">
           <h1
-            className={`text-xs sm:text-xl md:text-2xl lg:text-3xl font-bold tracking-tight pointer-events-auto uppercase text-center leading-tight line-clamp-2 sm:line-clamp-1 ${
-              isHomePage ? "text-amber-500" : "text-gray-800"
+            key={title}
+            className={`animate-fade-up pointer-events-auto line-clamp-2 text-center text-xs font-bold leading-tight tracking-tight uppercase sm:line-clamp-1 sm:text-xl md:text-2xl lg:text-3xl ${
+              isHomePage
+                ? "bg-linear-to-r from-amber-500 via-amber-600 to-orange-500 bg-clip-text text-transparent"
+                : "text-gray-800"
             }`}
           >
-            {isAccountingPage
-              ? "COUNTING DEPARTMENT"
-              : isCustomerPage
-                ? "ORDER INFORMATION"
-                : isHomePage
-                  ? "LI-IN JEWELRY"
-                  : isOrderPage
-                    ? "Order Initialization"
-                    : isDesignPage
-                      ? "3D Design Management"
-                      : isPrintingPage
-                        ? "Printing 3D Management"
-                        : isCNC
-                          ? "CNC/R&D Management"
-                          : "ORDER MANAGEMENT"}
+            {title}
           </h1>
         </div>
 
-        {/* Góc phải: Profile hoặc Nút Login */}
-        <div className="flex items-center space-x-2 sm:space-x-4 z-10 shrink-0">
+        {/* Góc phải: Profile hoặc nút Login */}
+        <div className="z-10 flex shrink-0 items-center space-x-2 sm:space-x-4">
           {isAuthenticated && user ? (
             <div className="relative" ref={menuRef}>
               <button
                 type="button"
                 onClick={() => setIsMenuOpen((prev) => !prev)}
-                className="flex items-center gap-1.5 sm:gap-2.5 p-1 sm:p-1.5 rounded-xl hover:bg-amber-50 border border-transparent hover:border-amber-200 transition-all cursor-pointer"
+                aria-haspopup="menu"
+                aria-expanded={isMenuOpen}
+                className={`group flex cursor-pointer items-center gap-1.5 rounded-2xl border p-1 transition-all duration-300 active:scale-95 sm:gap-2.5 sm:p-1.5
+                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/80
+                  ${
+                    isMenuOpen
+                      ? "border-white/70 bg-white/70 shadow-[0_4px_14px_rgba(120,80,0,0.12),inset_0_1px_0_rgba(255,255,255,0.9)]"
+                      : "border-transparent hover:border-white/70 hover:bg-white/55 hover:shadow-[0_4px_14px_rgba(120,80,0,0.10),inset_0_1px_0_rgba(255,255,255,0.9)]"
+                  }`}
               >
                 <img
                   src={
@@ -121,53 +160,72 @@ export default function NavPage() {
                     "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150"
                   }
                   alt={user.name}
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border-2 border-amber-400 shadow-xs shrink-0"
+                  className="h-8 w-8 shrink-0 rounded-full border-2 border-white object-cover shadow-[0_0_0_2px_rgba(251,191,36,0.9),0_4px_10px_rgba(245,158,11,0.35)] transition-transform duration-300 group-hover:scale-105 sm:h-9 sm:w-9"
                 />
-                <div className="text-left hidden md:block">
-                  <p className="text-xs font-bold text-gray-900 leading-tight">
+                <div className="hidden text-left md:block">
+                  <p className="text-xs font-bold leading-tight text-gray-900">
                     {user.name}
                   </p>
                   <p className="text-[10px] font-semibold text-amber-700">
                     {user.role || "Staff"}
                   </p>
                 </div>
-                <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-500 shrink-0" />
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 text-gray-500 transition-transform duration-300 sm:h-4 sm:w-4 ${
+                    isMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
               </button>
 
-              {/* Popover Logout */}
+              {/* Popover: kính đậm hơn để chữ rõ */}
               {isMenuOpen && (
-                <div className="absolute right-0 mt-2 w-48 bg-white border border-amber-200 rounded-xl shadow-lg py-1 z-50 animate-fadeIn">
-                  <div className="px-4 py-2 border-b border-amber-100 md:hidden">
-                    <p className="text-xs font-bold text-gray-900">
+                <div
+                  role="menu"
+                  className="animate-fade-up absolute right-0 mt-3 w-52 origin-top-right overflow-hidden rounded-2xl border border-white/70 bg-white/80 p-1.5 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_16px_48px_rgba(120,80,0,0.22),inset_0_1px_0_rgba(255,255,255,0.95)]"
+                >
+                  <div className="mb-1 rounded-xl border border-white/60 bg-white/50 px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] md:hidden">
+                    <p className="truncate text-xs font-bold text-gray-900">
                       {user.name}
                     </p>
-                    <p className="text-[10px] text-amber-700">{user.role}</p>
+                    <p className="text-[10px] font-semibold text-amber-700">
+                      {user.role}
+                    </p>
                   </div>
-                  <div
-                    onClick={handleLogout}
-                    className="w-full flex items-center gap-2 px-4 py-2 text-xs font-bold text-red-600 hover:bg-red-50 transition-colors cursor-pointer text-left"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span>Logout</span>
-                  </div>
+
                   {user?.role === "Admin" && (
                     <Link
                       href="/admin"
-                      className="w-full flex items-center gap-2 px-4 py-2 text-xs font-bold text-amber-700 hover:bg-red-50 transition-colors cursor-pointer"
+                      role="menuitem"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="group flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-amber-700 transition-all duration-200 hover:bg-amber-100/70 active:scale-[0.97]"
                     >
-                      <Settings className="w-4 h-4" />
+                      <Settings className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" />
                       <span>Dashboard</span>
                     </Link>
                   )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleLogout}
+                    className="group flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-red-600 transition-all duration-200 hover:bg-red-500/10 active:scale-[0.97]"
+                  >
+                    <LogOut className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    <span>Logout</span>
+                  </button>
                 </div>
               )}
             </div>
           ) : (
             <Link
               href="/login"
-              className="px-3 py-1.5 sm:px-5 sm:py-2 text-xs sm:text-sm font-medium text-amber-950 bg-amber-200 hover:bg-amber-400 rounded-lg shadow-sm hover:shadow transition-all active:scale-95 inline-block text-center whitespace-nowrap"
+              className="glass-amber group relative inline-flex items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-2xl px-3 py-1.5 text-center text-xs font-bold transition-all duration-300 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:scale-95 sm:px-5 sm:py-2 sm:text-sm
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/80 focus-visible:ring-offset-2"
             >
-              Login
+              {/* Vệt phản chiếu trên mặt kính */}
+              <span className="pointer-events-none absolute inset-x-2 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/50 to-transparent" />
+              <LogIn className="relative h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+              <span className="relative">Login</span>
             </Link>
           )}
         </div>

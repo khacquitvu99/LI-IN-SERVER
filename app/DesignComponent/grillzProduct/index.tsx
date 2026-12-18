@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import DsProcessing from "@/DesignComponent/design3DProcess";
 import Material from "@/DesignComponent/material";
 import GemStone from "@/DesignComponent/gemstone";
 import GrillzStyle from "@/DesignComponent/grillz";
 import PictureFrame from "@/DesignComponent/pictureFrame";
-import { updateGrillz } from "@/service/handleFunction";
+import { updateProcessing, updateGrillz } from "@/service/handleFunction";
 import { Package } from "lucide-react";
 import type { GrillzStyleItem } from "@/types";
 
@@ -17,6 +17,13 @@ interface GrillzContentProps {
   productData: any;
   parentCategory?: ParentCategory;
 }
+
+/* ---- Các lớp dùng chung cho hiệu ứng Liquid Glass (đồng bộ Sidebar) ---- */
+const GLASS_EDGE =
+  "shadow-[0_8px_32px_rgba(120,80,0,0.12),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1px_0_rgba(255,255,255,0.25)]";
+
+const GLASS_AMBER_BTN =
+  "group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl border border-white/50 bg-linear-to-b from-amber-300/90 to-amber-500/90 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white backdrop-blur-md backdrop-saturate-150 select-none shadow-[0_6px_20px_rgba(245,158,11,0.45),inset_0_1px_0_rgba(255,255,255,0.7),inset_0_-1px_0_rgba(180,83,9,0.25)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:from-amber-300 hover:to-amber-500 hover:shadow-[0_10px_28px_rgba(245,158,11,0.55),inset_0_1px_0_rgba(255,255,255,0.85)] active:translate-y-0 active:scale-[0.97] cursor-pointer disabled:opacity-50 disabled:pointer-events-none";
 
 function splitImageList(raw?: any): string[] {
   if (!raw) return [];
@@ -29,34 +36,27 @@ function splitImageList(raw?: any): string[] {
 export default function GrillzContent({
   productId,
   productData,
-  parentCategory = "grillz",
 }: GrillzContentProps) {
-  // Quản lý tab bên trong: 0 = Design, 1 = 3D Export
+  // 0 = Design, 1 = 3D Export
   const [subTab, setSubTab] = useState<number>(0);
   const [isSaving, setIsSaving] = useState(false);
 
   const [Processing, setProcessing] = useState<any>({
     designer: "",
     completedAt: "",
-    processImage: "",
-    renderIMG: "",
-    gemPosition: "",
-    designIMG: "",
   });
   const [renderImages, setRenderImages] = useState<string[]>([]);
   const [gemPositionImages, setGemPositionImages] = useState<string[]>([]);
   const [designProcessImages, setDesignProcessImages] = useState<string[]>([]);
+  // ID đã tải xong, chặn việc ghi đè ảnh cũ bằng danh sách rỗng
+  const [loadedId, setLoadedId] = useState<number | null>(null);
+  const isDirtyRef = useRef(false);
 
   const [Materials, setMaterials] = useState<any>({
     materiatype: "",
     color: "",
     designWeight: 0,
     finishedWeight: 0,
-  });
-  const [Grillzdetails, setGrillzdetails] = useState<any>({
-    quality: 0,
-    styleName: "",
-    grillzImage: "",
   });
   const [grillzStyleList, setGrillzStyleList] = useState<GrillzStyleItem[]>([]);
   const [Gemstones, setGemstones] = useState<any[]>([]);
@@ -69,38 +69,64 @@ export default function GrillzContent({
     string | null
   >(null);
 
-  const rawImageString = productData?.image;
-  const productOriginalImages: string[] =
-    typeof rawImageString === "string"
-      ? splitImageList(rawImageString)
-      : Array.isArray(rawImageString)
-        ? rawImageString
-        : [];
+  const productOriginalImages = splitImageList(productData?.image);
+  const activeLeftImages = subTab === 1 ? gemPositionImages : renderImages;
 
-  const targetGrillObj = Array.isArray(Grillzdetails?.grillz)
-    ? Grillzdetails.grillz[0]
-    : Grillzdetails;
-  const grillzImageString = targetGrillObj?.grillzImage || "";
-  const grillzProcessImages: string[] = splitImageList(grillzImageString);
-
-  const is3DExportTab = subTab === 1;
-  const activeLeftImages = is3DExportTab ? gemPositionImages : renderImages;
-
+  // Load ảnh từ DsProcessing (giống tab Product)
   useEffect(() => {
-    if (productId) {
-      loadGrillData(productId);
-    }
+    if (!productId) return;
+    let cancelled = false;
+
+    const loadTabData = async () => {
+      isDirtyRef.current = false;
+      setLoadedId(null);
+      setProcessing({ designer: "", completedAt: "" });
+      setRenderImages([]);
+      setGemPositionImages([]);
+      setDesignProcessImages([]);
+
+      try {
+        const res = await fetch(`/api/DsProcess?productID=${productId}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        if (cancelled) return;
+
+        const row = data.DsProcessing?.[0];
+        setRenderImages(splitImageList(row?.renderIMG));
+        setGemPositionImages(splitImageList(row?.gemPosition));
+        setDesignProcessImages(splitImageList(row?.processImage));
+        setProcessing({
+          designer: row?.designer || "",
+          completedAt: row?.completedAt || "",
+        });
+        setLoadedId(Number(productId));
+      } catch (error) {
+        console.error("Error loading Grillz Details:", error);
+      }
+    };
+
+    loadTabData();
+    return () => {
+      cancelled = true;
+    };
   }, [productId]);
 
-  const loadGrillData = async (id: number) => {
-    try {
-      const resGrillz = await fetch(`/api/grillzdetail?productID=${id}`);
-      const dataGrillz = await resGrillz.json();
-      setGrillzdetails(dataGrillz.Grillzdetails || dataGrillz);
-    } catch (error) {
-      console.error("Error loading Grill data:", error);
-    }
-  };
+  // Gộp thông tin xử lý + 3 danh sách ảnh để lưu
+  const buildProcessing = (
+    render = renderImages,
+    gemPos = gemPositionImages,
+    design = designProcessImages,
+  ) => ({
+    ...Processing,
+    renderIMG: render.join(","),
+    gemPosition: gemPos.join(","),
+    designIMG: design.join(","),
+    processImage: design.join(","),
+    image: design.join(","),
+  });
+
+  const addUnique = (value: string) => (prev: string[]) =>
+    prev.includes(value) ? prev : [...prev, value];
 
   const handleUploadSuccess = (
     fileUrl: string,
@@ -108,35 +134,13 @@ export default function GrillzContent({
     relativePath?: string,
   ) => {
     const mediaValue = relativePath || fileUrl;
-    const fileName = mediaValue.split("/").pop() || mediaValue;
     const isGemPos = Boolean(
       meta?.isGemPositionTab || meta?.dbField === "GemPosition" || subTab === 1,
     );
 
-    if (isGemPos) {
-      setGemPositionImages((prev) => {
-        const next = prev.includes(mediaValue) ? prev : [...prev, mediaValue];
-        setProcessing((p: any) => ({ ...p, gemPosition: next.join(",") }));
-        return next;
-      });
-    } else {
-      setRenderImages((prev) => {
-        const next = prev.includes(mediaValue) ? prev : [...prev, mediaValue];
-        setProcessing((p: any) => ({ ...p, renderIMG: next.join(",") }));
-        return next;
-      });
-    }
-
-    setGrillzdetails((prev: any) => {
-      const baseObj = Array.isArray(prev?.grillz)
-        ? prev.grillz[0] || prev
-        : prev || {};
-      const currentImages = splitImageList(baseObj.grillzImage);
-      if (!currentImages.includes(fileName)) {
-        currentImages.push(fileName);
-      }
-      return { ...baseObj, grillzImage: currentImages.join(",") };
-    });
+    isDirtyRef.current = true;
+    if (isGemPos) setGemPositionImages(addUnique(mediaValue));
+    else setRenderImages(addUnique(mediaValue));
   };
 
   const handleDesignUploadSuccess = (
@@ -144,116 +148,75 @@ export default function GrillzContent({
     _meta?: any,
     relativePath?: string,
   ) => {
-    const mediaValue = relativePath || fileUrl;
-    setDesignProcessImages((prev) => {
-      const next = prev.includes(mediaValue) ? prev : [...prev, mediaValue];
-      const joined = next.join(",");
-      setProcessing((p: any) => ({
-        ...p,
-        designIMG: joined,
-        processImage: joined,
-      }));
-      return next;
-    });
+    isDirtyRef.current = true;
+    setDesignProcessImages(addUnique(relativePath || fileUrl));
   };
 
   const handleRemoveExistingImage = async (
     imageNameToRemove: string,
     meta?: { section?: string; isGemPositionTab?: boolean },
   ) => {
-    if (!confirm(`Are you sure you want to delete ${imageNameToRemove}?`))
-      return;
+    // PictureFrame đã hỏi xác nhận trước khi xóa file
+    if (loadedId !== Number(productId)) return;
 
-    const isDesignSection = meta?.section === "design";
-    const isGemPosSection =
-      meta?.section === "gem_position" || Boolean(meta?.isGemPositionTab);
+    const isDesign = meta?.section === "design";
+    const isGemPos =
+      !isDesign &&
+      (meta?.section === "gem_position" || Boolean(meta?.isGemPositionTab));
+    const without = (list: string[]) =>
+      list.filter((img) => img !== imageNameToRemove);
 
-    if (isDesignSection) {
-      const nextDesign = designProcessImages.filter(
-        (img) => img !== imageNameToRemove,
-      );
-      setDesignProcessImages(nextDesign);
-      setProcessing((p: any) => ({
-        ...p,
-        designIMG: nextDesign.join(","),
-        processImage: nextDesign.join(","),
-      }));
-      return;
-    }
+    const nextRender =
+      !isDesign && !isGemPos ? without(renderImages) : renderImages;
+    const nextGemPos = isGemPos
+      ? without(gemPositionImages)
+      : gemPositionImages;
+    const nextDesign = isDesign
+      ? without(designProcessImages)
+      : designProcessImages;
 
-    if (isGemPosSection) {
-      const nextGem = gemPositionImages.filter(
-        (img) => img !== imageNameToRemove,
-      );
-      setGemPositionImages(nextGem);
-      setProcessing((p: any) => ({ ...p, gemPosition: nextGem.join(",") }));
-      return;
-    }
-
-    const nextRender = renderImages.filter((img) => img !== imageNameToRemove);
     setRenderImages(nextRender);
-    setProcessing((p: any) => ({ ...p, renderIMG: nextRender.join(",") }));
+    setGemPositionImages(nextGemPos);
+    setDesignProcessImages(nextDesign);
 
-    const currentImages = grillzProcessImages.filter(
-      (img) => img !== imageNameToRemove,
-    );
-    const newImageString =
-      currentImages.length > 0 ? currentImages.join(",") : "";
-    const updatedGrillData = { ...Grillzdetails, grillzImage: newImageString };
-
-    setGrillzdetails(updatedGrillData);
-    if (productId) {
-      const firstStyle = grillzStyleList[0];
-      await updateGrillz(productId, {
-        quality:
-          firstStyle?.quantity ??
-          updatedGrillData.quantity ??
-          updatedGrillData.quality,
-        styleName: firstStyle?.styleName ?? updatedGrillData.styleName,
-        grillzImage: newImageString,
-      });
+    // clearEmpty: cho phép route lưu cả khi vừa xóa ảnh cuối cùng
+    const payload = {
+      ...buildProcessing(nextRender, nextGemPos, nextDesign),
+      clearEmpty: true,
+    };
+    try {
+      await updateProcessing(Number(productId), payload);
+    } catch (error: any) {
+      alert(`Delete failed: ${error.message}`);
     }
   };
 
-  const saveGrillTab = async (
-    targetStatus: number,
-    successMessage: string,
-    missingIdMessage: string,
-  ) => {
+  const saveGrillTab = async (targetStatus: number, successMessage: string) => {
     const numericId = Number(productId);
     if (!productId || Number.isNaN(numericId) || numericId <= 0) {
-      alert(missingIdMessage);
+      alert("Please select a product before saving!");
+      return;
+    }
+    if (loadedId !== numericId) {
+      alert("Chưa tải được ảnh đã lưu. Chờ một chút hoặc F5 rồi Save lại.");
       return;
     }
     try {
       setIsSaving(true);
       const realTimeTimestamp = new Date().toISOString();
+
+      if (isDirtyRef.current) {
+        await updateProcessing(numericId, buildProcessing());
+      }
+
+      // Chỉ lưu thông tin Grillz khi có dữ liệu, ảnh đã nằm trong DsProcessing
       const firstStyle = grillzStyleList[0];
-
-      const mergedProcessing = {
-        ...Processing,
-        productID: numericId,
-        renderIMG: renderImages.join(","),
-        gemPosition: gemPositionImages.join(","),
-        designIMG: designProcessImages.join(","),
-        processImage: designProcessImages.join(","),
-      };
-
-      await updateGrillz(numericId, {
-        quality:
-          firstStyle?.quantity ??
-          Grillzdetails.quantity ??
-          Grillzdetails.quality,
-        styleName: firstStyle?.styleName ?? Grillzdetails.styleName,
-        grillzImage: Grillzdetails.grillzImage,
-      });
-
-      // Lưu ảnh & thông tin xử lý vào DsProcessing (nếu route /api/DsProcess hỗ trợ POST/PUT)
-      await fetch("/api/DsProcess", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mergedProcessing),
-      });
+      if (firstStyle) {
+        await updateGrillz(numericId, {
+          quality: firstStyle.quantity,
+          styleName: firstStyle.styleName,
+        });
+      }
 
       await fetch("/api/product", {
         method: "PUT",
@@ -273,7 +236,7 @@ export default function GrillzContent({
         }),
       });
 
-      setProcessing(mergedProcessing);
+      isDirtyRef.current = false;
       alert(successMessage);
     } catch (error: any) {
       alert(`Save failed: ${error.message}`);
@@ -282,110 +245,163 @@ export default function GrillzContent({
     }
   };
 
-  // Hàm Save cho tab Design (Grillz)
   const handleSaveGrillDesign = () =>
-    saveGrillTab(
-      2,
-      "Save Grill Design Successfully..!!",
-      "Please select a product before saving Grill Design!",
-    );
+    saveGrillTab(2, "Save Grill Design Successfully..!!");
 
-  // Hàm Save cho tab 3D Export (Grillz)
   const handleSaveGrill3DExport = () =>
-    saveGrillTab(
-      3,
-      "Save Grill 3D Export Successfully..!!",
-      "Please select a product before saving Grill 3D Export!",
-    );
+    saveGrillTab(3, "Save Grill 3D Export Successfully..!!");
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-3 pt-2">
-        <div className="flex items-center gap-2 text-amber-700 font-bold text-sm uppercase tracking-wider">
-          <Package className="h-6 w-6" />
-          <span>Grillz Process</span>
+    <div
+      className={`relative overflow-hidden rounded-3xl border border-white/60 bg-white/85 p-5 backdrop-blur-2xl backdrop-saturate-150 supports-backdrop-filter:bg-white/40 sm:p-6 ${GLASS_EDGE} space-y-6`}
+    >
+      {/* Lớp ánh sáng khuếch tán phủ mặt kính */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-3xl bg-linear-to-br from-white/65 via-white/10 to-amber-200/20"
+      />
+
+      <div className="relative space-y-6">
+        {/* HEADER */}
+        <div className="flex items-center justify-between border-b border-white/60 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="grid h-9 w-9 place-items-center rounded-xl border border-white/50 bg-linear-to-b from-amber-300 to-amber-500 text-white shadow-[0_4px_14px_rgba(245,158,11,0.45),inset_0_1px_0_rgba(255,255,255,0.7)]">
+              <Package className="h-5 w-5" strokeWidth={2.25} />
+            </div>
+            <div>
+              <h2 className="text-base font-bold uppercase tracking-wider text-gray-900">
+                Grillz Process
+              </h2>
+              <p className="text-[11px] font-semibold text-amber-700/90">
+                {subTab === 0 ? "Design Workflow" : "3D Export Workflow"}
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="border-b border-amber-200/60 pb-2"></div>
-      </div>
 
-      {/* 2 NÚT TAB CHUYỂN ĐỔI: DESIGN & 3D EXPORT */}
-      <div className="flex items-center gap-2 bg-gray-50 p-1.5 rounded-xl border border-gray-200">
-        <button
-          type="button"
-          onClick={() => setSubTab(0)}
-          className={`flex-1 py-2 px-4 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-            subTab === 0
-              ? "bg-amber-500 text-white shadow-sm shadow-amber-500/30"
-              : "text-gray-500 hover:text-gray-900 hover:bg-gray-200/60"
-          }`}
-        >
-          Design
-        </button>
+        {/* TABS */}
+        <div className="flex items-center gap-2 rounded-2xl border border-white/60 bg-white/45 p-1.5 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_4px_16px_rgba(120,80,0,0.06)]">
+          <button
+            type="button"
+            onClick={() => setSubTab(0)}
+            className={`group relative flex-1 cursor-pointer overflow-hidden rounded-xl py-2 px-4 text-xs font-bold uppercase tracking-wider transition-all duration-300 select-none active:scale-[0.98] ${
+              subTab === 0
+                ? "border border-white/50 bg-linear-to-b from-amber-300/90 to-amber-500/90 text-white shadow-[0_6px_16px_rgba(245,158,11,0.4),inset_0_1px_0_rgba(255,255,255,0.7)]"
+                : "border border-transparent text-gray-600 hover:bg-white/60 hover:text-amber-700"
+            }`}
+          >
+            {subTab === 0 && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-3 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/45 to-transparent"
+              />
+            )}
+            <span className="relative">Design</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setSubTab(1)}
-          className={`flex-1 py-2 px-4 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-            subTab === 1
-              ? "bg-amber-500 text-white shadow-sm shadow-amber-500/30"
-              : "text-gray-500 hover:text-gray-900 hover:bg-gray-200/60"
-          }`}
-        >
-          3D Export
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => setSubTab(1)}
+            className={`group relative flex-1 cursor-pointer overflow-hidden rounded-xl py-2 px-4 text-xs font-bold uppercase tracking-wider transition-all duration-300 select-none active:scale-[0.98] ${
+              subTab === 1
+                ? "border border-white/50 bg-linear-to-b from-amber-300/90 to-amber-500/90 text-white shadow-[0_6px_16px_rgba(245,158,11,0.4),inset_0_1px_0_rgba(255,255,255,0.7)]"
+                : "border border-transparent text-gray-600 hover:bg-white/60 hover:text-amber-700"
+            }`}
+          >
+            {subTab === 1 && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-3 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/45 to-transparent"
+              />
+            )}
+            <span className="relative">3D Export</span>
+          </button>
+        </div>
 
-      {/* NỘI DUNG CHUNG CHO CẢ 2 TAB */}
-      <div className="space-y-6 pt-2">
-        <DsProcessing
-          onDataChange={(data) =>
-            setProcessing((prev: any) => ({ ...prev, ...data }))
-          }
-        />
-        <Material onDataChange={(data) => setMaterials(data)} />
-        <GemStone onDataChange={(data) => setGemstones(data)} />
-        <GrillzStyle onDataChange={(data) => setGrillzStyleList(data)} />
-        <PictureFrame
-          isGrill={true}
-          parentCategory={parentCategory}
-          activeParentTab={parentCategory}
-          activeTab={subTab === 0 ? "DESIGN" : "3D EXPORT"}
-          productOriginalImages={productOriginalImages}
-          grillzProcessImages={
-            activeLeftImages.length > 0 ? activeLeftImages : grillzProcessImages
-          }
-          designImages={designProcessImages}
-          productImagePreviews={productImagePreviews}
-          selectedPreviewImage={selectedPreviewImage}
-          setSelectedPreviewImage={setSelectedPreviewImage}
-          setSelectedFiles={setSelectedFiles}
-          setProductImagePreviews={setProductImagePreviews}
-          onRemoveExistingImage={handleRemoveExistingImage}
-          onUploadSuccess={handleUploadSuccess}
-          onDesignUploadSuccess={handleDesignUploadSuccess}
-        />
+        {/* CONTENT */}
+        <div className="space-y-6 pt-1">
+          <DsProcessing
+            onDataChange={(data) => {
+              setProcessing((prev: any) => ({ ...prev, ...data }));
+              isDirtyRef.current = true;
+            }}
+          />
+          <Material onDataChange={(data) => setMaterials(data)} />
+          <GemStone onDataChange={(data) => setGemstones(data)} />
+          <GrillzStyle
+            productId={productId}
+            onDataChange={(data) => setGrillzStyleList(data)}
+          />
+          {/* Gọi giống tab Product */}
+          <PictureFrame
+            parentCategory="product"
+            activeParentTab="product"
+            activeTab={subTab === 0 ? "DESIGN" : "3D EXPORT"}
+            productOriginalImages={productOriginalImages}
+            productProcessImages={activeLeftImages}
+            designImages={designProcessImages}
+            productImagePreviews={productImagePreviews}
+            selectedPreviewImage={selectedPreviewImage}
+            setSelectedPreviewImage={setSelectedPreviewImage}
+            setSelectedFiles={setSelectedFiles}
+            setProductImagePreviews={setProductImagePreviews}
+            onRemoveExistingImage={handleRemoveExistingImage}
+            onUploadSuccess={handleUploadSuccess}
+            onDesignUploadSuccess={handleDesignUploadSuccess}
+          />
 
-        {/* NÚT SAVE THAY ĐỔI THEO TAB ĐANG CHỌN */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
-          {subTab === 0 ? (
-            <button
-              type="button"
-              onClick={handleSaveGrillDesign}
-              disabled={isSaving}
-              className="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-sm shadow-amber-500/30 transition-all cursor-pointer"
-            >
-              {isSaving ? "Saving..." : "Save Grill Design"}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleSaveGrill3DExport}
-              disabled={isSaving}
-              className="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-sm shadow-amber-500/30 transition-all cursor-pointer"
-            >
-              {isSaving ? "Saving..." : "Save Grill 3D Export"}
-            </button>
-          )}
+          {/* FOOTER ACTION */}
+          <div className="flex items-center justify-end gap-3 border-t border-white/60 pt-5">
+            {subTab === 0 ? (
+              <button
+                type="button"
+                onClick={handleSaveGrillDesign}
+                disabled={isSaving}
+                className={GLASS_AMBER_BTN}
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-3 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/50 to-transparent"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-linear-to-r from-transparent via-white/60 to-transparent opacity-0 transition-all duration-700 ease-out group-hover:left-[130%] group-hover:opacity-100"
+                />
+                {isSaving ? (
+                  <>
+                    <span className="relative h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span className="relative">Saving...</span>
+                  </>
+                ) : (
+                  <span className="relative">Save Grill Design</span>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSaveGrill3DExport}
+                disabled={isSaving}
+                className={GLASS_AMBER_BTN}
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-3 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/50 to-transparent"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-linear-to-r from-transparent via-white/60 to-transparent opacity-0 transition-all duration-700 ease-out group-hover:left-[130%] group-hover:opacity-100"
+                />
+                {isSaving ? (
+                  <>
+                    <span className="relative h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span className="relative">Saving...</span>
+                  </>
+                ) : (
+                  <span className="relative">Save Grill 3D Export</span>
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

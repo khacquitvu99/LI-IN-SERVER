@@ -133,10 +133,14 @@ async function handleSaveProcessing(request: NextRequest) {
             ? item.GemPosition
             : item.GemPositon;
 
-      // 🌟 Nếu item hoàn toàn trống thì bỏ qua không xử lý
+      const designer = item.designer ?? item.Designer;
+      const completedAt = item.completedAt ?? item.CompletedAt;
+
+      // 🌟 Bỏ qua item trống, trừ khi client cố ý xóa ảnh cuối cùng (clearEmpty)
       if (
-        !item.designer &&
-        !item.completedAt &&
+        !item.clearEmpty &&
+        !designer &&
+        !completedAt &&
         !rawImage &&
         !rawRender &&
         !rawGemPos
@@ -146,21 +150,21 @@ async function handleSaveProcessing(request: NextRequest) {
 
       const procID = item.processingID || item.ProcessingID || item.id;
 
-      const imageValue = normalizeFieldList(rawImage);
-      const renderValue = normalizeFieldList(rawRender);
-      const gemPositionValue = normalizeFieldList(rawGemPos);
-
-      const dataPayload: any = {
-        ProductID: Number(pID),
-        Designer: item.designer ?? item.Designer ?? "",
-        CompletedAt:
-          item.completedAt || item.CompletedAt
-            ? new Date(item.completedAt || item.CompletedAt)
-            : null,
-        ProcessImage: imageValue,
-        RenderIMG: renderValue,
-        GemPosition: gemPositionValue,
-      };
+      // 🌟 Chỉ ghi cột nào client có gửi, các cột khác giữ nguyên
+      const dataPayload: any = { ProductID: Number(pID) };
+      if (designer !== undefined) dataPayload.Designer = designer;
+      if (completedAt !== undefined) {
+        dataPayload.CompletedAt = completedAt ? new Date(completedAt) : null;
+      }
+      if (rawImage !== undefined) {
+        dataPayload.ProcessImage = normalizeFieldList(rawImage);
+      }
+      if (rawRender !== undefined) {
+        dataPayload.RenderIMG = normalizeFieldList(rawRender);
+      }
+      if (rawGemPos !== undefined) {
+        dataPayload.GemPosition = normalizeFieldList(rawGemPos);
+      }
 
       let targetProcID = procID;
       if (!targetProcID || Number(targetProcID) <= 0) {
@@ -182,7 +186,14 @@ async function handleSaveProcessing(request: NextRequest) {
       ) {
         await dbUpdate(TABLE_NAME, ID_FIELD, Number(targetProcID), dataPayload);
       } else {
-        await dbInsert(TABLE_NAME, dataPayload);
+        await dbInsert(TABLE_NAME, {
+          Designer: "",
+          CompletedAt: null,
+          ProcessImage: "",
+          RenderIMG: "",
+          GemPosition: "",
+          ...dataPayload,
+        });
       }
     }
 

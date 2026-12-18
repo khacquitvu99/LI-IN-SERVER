@@ -1,8 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fffaf0;
+  --foreground: #1f1a12;
+
+  /* Bảng màu Liquid Glass hổ phách */
+  --glass-bg: rgb(255 255 255 / 0.4);
+  --glass-border: rgb(255 255 255 / 0.6);
+  --glass-shadow: 0 8px 32px rgb(120 80 0 / 0.12);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.9);
 }
 
 @theme inline {
@@ -12,18 +18,123 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Cố tình KHÔNG dùng prefers-color-scheme: dark ở đây, vì toàn bộ giao diện
+   đang thiết kế cho nền sáng. Nếu giữ, máy bật dark mode sẽ bị chữ sáng trên nền sáng. */
+
+body {
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+
+  /* Nền chung: kem + các đốm sáng hổ phách để kính có thứ để "khúc xạ" */
+  background-color: var(--background);
+  background-image:
+    radial-gradient(
+      60rem 40rem at 8% -5%,
+      rgb(253 224 71 / 0.35),
+      transparent 60%
+    ),
+    radial-gradient(
+      50rem 36rem at 100% 10%,
+      rgb(251 146 60 / 0.28),
+      transparent 60%
+    ),
+    radial-gradient(
+      55rem 40rem at 30% 110%,
+      rgb(245 158 11 / 0.3),
+      transparent 60%
+    ),
+    radial-gradient(
+      40rem 30rem at 90% 95%,
+      rgb(254 215 170 / 0.45),
+      transparent 60%
+    );
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  min-height: 100vh;
+}
+
+/* ================= LIQUID GLASS UTILITIES ================= */
+
+/* Kính chuẩn: sidebar, card, popup, panel nổi */
+@utility glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    var(--glass-shadow),
+    var(--glass-highlight),
+    inset 0 -1px 0 rgb(255 255 255 / 0.25);
+}
+
+/* Trình duyệt không hỗ trợ blur: dùng nền gần đặc để chữ vẫn đọc được */
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .glass {
+    background: rgb(255 255 255 / 0.92);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Kính đậm hơn: khu vực có nhiều chữ/số liệu (bảng, form dài) */
+@utility glass-strong {
+  background: rgb(255 255 255 / 0.72);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
 }
+
+/* Kính nhạt: ô con bên trong panel (icon tile, user card, input) */
+@utility glass-soft {
+  background: rgb(255 255 255 / 0.45);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+}
+
+/* Kính hổ phách: nút chính, mục đang chọn */
+@utility glass-amber {
+  color: #fff;
+  background: linear-gradient(
+    to bottom,
+    rgb(252 211 77 / 0.92),
+    rgb(245 158 11 / 0.92)
+  );
+  border: 1px solid rgb(255 255 255 / 0.5);
+  box-shadow:
+    0 6px 20px rgb(245 158 11 / 0.45),
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    inset 0 -1px 0 rgb(180 83 9 / 0.25);
+}
+
+/* Hiệu ứng xuất hiện dùng chung (thay cho <style> nhúng trong từng trang) */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility animate-fade-up {
+  animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Tôn trọng người dùng tắt chuyển động */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ================= PRINT (giữ nguyên) ================= */
 
 @media print {
   /* Hide unnecessary elements during printing */
@@ -37,6 +148,7 @@ body {
   /* Reset layout for A4 page */
   body {
     background-color: #fff !important;
+    background-image: none !important;
     color: #000 !important;
     margin: 0;
     padding: 0;
@@ -49,6 +161,16 @@ body {
     box-shadow: none !important;
     border: none !important;
     padding: 0 !important;
+  }
+
+  /* Kính không in được đẹp: ép về nền trắng phẳng */
+  .glass,
+  .glass-strong,
+  .glass-soft {
+    background: #fff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
   }
 
   /* Clean inputs so they look like flat printed text */

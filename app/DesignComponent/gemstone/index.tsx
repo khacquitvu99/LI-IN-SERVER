@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import { Gem, Plus, X } from "lucide-react";
 import type { GemItem } from "@/types";
 import { GEM_TYPE_OPTIONS, SHAPE_OPTIONS } from "@/components/attribute";
 import {
@@ -13,6 +14,13 @@ interface GemstoneProps {
   onDataChange?: (data: any[]) => void;
   initialData?: any[];
 }
+
+/* ---- Các lớp dùng chung cho hiệu ứng Liquid Glass (đồng bộ Sidebar) ---- */
+const GLASS_PANEL =
+  "rounded-2xl border border-white/60 bg-white/45 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_4px_16px_rgba(120,80,0,0.06)]";
+
+const GLASS_CONTROL =
+  "w-full rounded-xl border border-white/70 bg-white/60 px-2.5 py-1.5 text-xs font-medium text-gray-800 backdrop-blur-sm shadow-[inset_0_1px_2px_rgba(120,80,0,0.06),0_1px_0_rgba(255,255,255,0.85)] transition-all duration-200 focus:bg-white/90 focus:ring-2 focus:ring-amber-400/50 focus:border-amber-400/70 focus:outline-none placeholder:text-gray-400";
 
 function GemStoneFormContent({ onDataChange, initialData }: GemstoneProps) {
   const searchParams = useSearchParams();
@@ -73,10 +81,7 @@ function GemStoneFormContent({ onDataChange, initialData }: GemstoneProps) {
           setStones(formattedStones);
           if (onDataChange) onDataChange(formattedStones);
         } else {
-          // 🔥 SỬA Ở ĐÂY: Nếu API không có dữ liệu, hãy để mảng rỗng hoặc giữ nguyên dòng khởi tạo ban đầu,
-          // không nhồi thêm dòng defaultEmpty nữa để tránh bị dư dòng.
-          const emptyArray: any[] = [];
-          // Hoặc nếu Qui muốn giữ lại đúng 1 dòng trắng mặc định sẵn có của state ban đầu thì không cần gọi setStones ở đây nữa.
+          // Giữ lại đúng 1 dòng trắng mặc định sẵn có của state ban đầu
         }
       } catch (error) {
         console.error("❌ Error fetching gemstone:", error);
@@ -107,6 +112,7 @@ function GemStoneFormContent({ onDataChange, initialData }: GemstoneProps) {
     setStones(updatedList);
     if (onDataChange) onDataChange(updatedList);
   };
+
   //****Xóa dòng trong table GemStone***********//
   const handleRemoveStone = async (indexToRemove: number) => {
     const itemToRemove = stones[indexToRemove];
@@ -123,7 +129,7 @@ function GemStoneFormContent({ onDataChange, initialData }: GemstoneProps) {
         const data = await res.json();
         if (!data.success) {
           console.error("Lỗi khi xóa trong DB:", data.error);
-          return; // Dừng lại nếu xóa DB lỗi để bảo vệ đồng bộ state
+          return;
         }
       } catch (error) {
         console.error("Lỗi kết nối khi xóa:", error);
@@ -131,7 +137,6 @@ function GemStoneFormContent({ onDataChange, initialData }: GemstoneProps) {
       }
     }
 
-    // Lọc bỏ dòng khỏi mảng state để re-render lại riêng bảng ngay lập tức
     const updatedList = stones.filter((_, index) => index !== indexToRemove);
 
     // Đảm bảo luôn giữ lại ít nhất 1 dòng trống nếu xóa hết sạch
@@ -153,7 +158,8 @@ function GemStoneFormContent({ onDataChange, initialData }: GemstoneProps) {
     setStones(finalList);
     if (onDataChange) onDataChange(finalList);
   };
-  //*********BẮt thay đổi của form************//
+
+  //*********Bắt thay đổi của form************//
   const handleGemstoneChange = (index: number, field: string, value: any) => {
     const updatedList = stones.map((item, idx) =>
       idx === index ? { ...item, [field]: value } : item,
@@ -167,49 +173,70 @@ function GemStoneFormContent({ onDataChange, initialData }: GemstoneProps) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-amber-900 flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-amber-400" />
-          Gemstone Information
-        </h3>
+      {/* HEADER */}
+      <div className="flex items-center justify-between px-1">
+        <div className="flex items-center gap-2">
+          <span className="grid h-6 w-6 place-items-center rounded-lg border border-white/50 bg-linear-to-b from-amber-300 to-amber-500 text-white shadow-[0_3px_10px_rgba(245,158,11,0.35),inset_0_1px_0_rgba(255,255,255,0.7)]">
+            <Gem className="h-3.5 w-3.5" strokeWidth={2.25} />
+          </span>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-amber-900 sm:text-sm">
+            Gemstone Information
+          </h3>
+          {isFetching && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-white/55 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 backdrop-blur-sm">
+              <span className="h-2.5 w-2.5 animate-spin rounded-full border border-amber-500 border-t-transparent" />
+              Loading...
+            </span>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={handleAddStone}
-          className="p-1 text-amber-700 bg-amber-100 hover:bg-amber-200 rounded-full transition-colors flex items-center justify-center w-7 h-7 font-bold shadow-sm cursor-pointer"
+          className="group inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/50 bg-linear-to-b from-amber-300/90 to-amber-500/90 text-white shadow-[0_4px_14px_rgba(245,158,11,0.38),inset_0_1px_0_rgba(255,255,255,0.7)] transition-all duration-300 hover:scale-105 hover:brightness-105 active:scale-95"
           title="Add rows"
         >
-          +
+          <Plus
+            className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90"
+            strokeWidth={2.5}
+          />
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-xs">
-        <table className="w-full text-sm text-left text-gray-600">
-          <thead className="text-xs text-gray-700 uppercase bg-amber-50/50 border-b border-gray-200">
+      {/* TABLE */}
+      <div className={`overflow-x-auto ${GLASS_PANEL}`}>
+        <table className="w-full text-left text-xs text-gray-700">
+          <thead className="border-b border-white/60 bg-amber-100/45 text-[11px] font-bold uppercase tracking-wider text-amber-950">
             <tr>
-              <th className="px-3 py-2.5">Type</th>
-              <th className="px-3 py-2.5">Shape</th>
-              <th className="px-3 py-2.5">Size</th>
-              <th className="px-3 py-2.5">Weight (CT)</th>
-              <th className="px-3 py-2.5">Quantity (Pcs)</th>
-              <th className="px-3 py-2.5">Color</th>
-              <th className="px-2 py-2.5 w-10 text-right"></th>
+              <th className="border-r border-white/50 px-3 py-2.5">Type</th>
+              <th className="border-r border-white/50 px-3 py-2.5">Shape</th>
+              <th className="border-r border-white/50 px-3 py-2.5">Size</th>
+              <th className="border-r border-white/50 px-3 py-2.5">
+                Weight (CT)
+              </th>
+              <th className="border-r border-white/50 px-3 py-2.5">
+                Quantity (Pcs)
+              </th>
+              <th className="border-r border-white/50 px-3 py-2.5">Color</th>
+              <th className="w-11 px-2 py-2.5 text-center"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
+          <tbody className="divide-y divide-white/50">
             {stones.map((item, index) => (
               <tr
                 key={
                   item.gemStoneID ? `db-${item.gemStoneID}` : `local-${index}`
                 }
+                className="transition-colors duration-200 hover:bg-white/40"
               >
                 {/* TYPE */}
-                <td className="w-35 px-2 py-2">
+                <td className="w-36 border-r border-white/50 p-2">
                   <select
                     value={item.gemType || ""}
                     onChange={(e) =>
                       handleGemstoneChange(index, "gemType", e.target.value)
                     }
-                    className="w-full bg-transparent focus:outline-none focus:ring-1 focus:ring-amber-400 p-1 border-gray-300 border-r-2 rounded-sm cursor-pointer"
+                    className={`${GLASS_CONTROL} cursor-pointer`}
                   >
                     <option value="">-- Select Gem --</option>
                     {Array.isArray(GEM_TYPE_OPTIONS) &&
@@ -228,13 +255,13 @@ function GemStoneFormContent({ onDataChange, initialData }: GemstoneProps) {
                 </td>
 
                 {/* SHAPE */}
-                <td className="px-2 py-2 w-35">
+                <td className="w-36 border-r border-white/50 p-2">
                   <select
                     value={item.shape || ""}
                     onChange={(e) =>
                       handleGemstoneChange(index, "shape", e.target.value)
                     }
-                    className="w-full bg-transparent focus:outline-none focus:ring-1 focus:ring-amber-400 p-1 border-gray-300 border-r-2 rounded-sm cursor-pointer"
+                    className={`${GLASS_CONTROL} cursor-pointer`}
                   >
                     <option value="">--Select shape--</option>
                     {Array.isArray(SHAPE_OPTIONS) &&
@@ -253,7 +280,7 @@ function GemStoneFormContent({ onDataChange, initialData }: GemstoneProps) {
                 </td>
 
                 {/* SIZE */}
-                <td className="px-2 py-2 w-30">
+                <td className="w-28 border-r border-white/50 p-2">
                   <input
                     type="text"
                     value={item.size || ""}
@@ -261,29 +288,25 @@ function GemStoneFormContent({ onDataChange, initialData }: GemstoneProps) {
                       handleGemstoneChange(index, "size", e.target.value)
                     }
                     placeholder="2.0 x 2.0"
-                    className="w-full bg-transparent focus:outline-none border-gray-300 border-r-2 rounded-sm focus:ring-1 focus:ring-amber-400 p-1"
+                    className={GLASS_CONTROL}
                   />
                 </td>
 
                 {/* WEIGHT */}
-                <td className="px-2 py-2 w-25">
+                <td className="w-24 border-r border-white/50 p-2">
                   <input
                     type="text"
                     value={item.weight ?? ""}
                     onChange={(e) => {
-                      // Gọi hàm sanitizeNumericInput có sẵn để làm sạch chuỗi mà không làm mất dấu chấm thập phân đang gõ
                       const sanitizedVal = sanitizeNumericInput(
                         e.target.value,
                         { allowDecimal: true },
                       );
-
                       const updatedStones = [...stones];
-                      // Lưu tạm dưới dạng string trong state để người dùng gõ được dấu chấm động mượt mà
                       updatedStones[index].weight = sanitizedVal as any;
                       setStones(updatedStones);
                     }}
                     onBlur={(e) => {
-                      // Khi người dùng bấm click ra ngoài (blur), ép kiểu sang số thực (parseFloat) để gửi lên DB chuẩn xác
                       const updatedStones = [...stones];
                       const val = e.target.value;
                       updatedStones[index].weight =
@@ -291,12 +314,12 @@ function GemStoneFormContent({ onDataChange, initialData }: GemstoneProps) {
                       setStones(updatedStones);
                       if (onDataChange) onDataChange(updatedStones);
                     }}
-                    className="w-full bg-transparent p-1 focus:outline-none focus:ring-1 focus:ring-amber-400 px-1 border-gray-300 border-r-2 rounded-sm"
+                    className={`${GLASS_CONTROL} text-right font-mono`}
                   />
                 </td>
 
                 {/* QUANTITY */}
-                <td className="px-2 py-2 w-20">
+                <td className="w-24 border-r border-white/50 p-2">
                   <input
                     type="text"
                     inputMode="decimal"
@@ -317,12 +340,12 @@ function GemStoneFormContent({ onDataChange, initialData }: GemstoneProps) {
                       );
                     }}
                     placeholder="1"
-                    className="w-full bg-transparent p-1 focus:outline-none focus:ring-1 focus:ring-amber-400 px-1 border-gray-300 border-r-2 rounded-sm"
+                    className={`${GLASS_CONTROL} text-right font-mono`}
                   />
                 </td>
 
                 {/* COLOR */}
-                <td className="px-2 py-2 w-25">
+                <td className="w-28 border-r border-white/50 p-2">
                   <input
                     type="text"
                     value={item.color || ""}
@@ -330,20 +353,20 @@ function GemStoneFormContent({ onDataChange, initialData }: GemstoneProps) {
                       handleGemstoneChange(index, "color", e.target.value)
                     }
                     placeholder="Color..."
-                    className="w-full p-1 bg-transparent focus:outline-none focus:ring-1 focus:ring-amber-400 px-1"
+                    className={GLASS_CONTROL}
                   />
                 </td>
 
                 {/* ACTION DELETE */}
-                <td className="px-2 py-2 text-center">
+                <td className="p-2 text-center align-middle">
                   {stones.length > 1 && (
                     <button
                       type="button"
                       onClick={() => handleRemoveStone(index)}
-                      className="text-red-500 hover:text-red-700 font-bold"
+                      className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-transparent text-red-500 transition-all duration-200 hover:border-red-200/70 hover:bg-red-500/10 hover:text-red-600 active:scale-90"
                       title="Delete row"
                     >
-                      ✕
+                      <X className="h-4 w-4" />
                     </button>
                   )}
                 </td>
@@ -360,7 +383,7 @@ export default function GemStone({ onDataChange }: GemstoneProps) {
   return (
     <Suspense
       fallback={
-        <div className="p-1 text-xs text-gray-400">
+        <div className="rounded-2xl border border-white/60 bg-white/45 p-3 text-xs font-semibold text-amber-800 backdrop-blur-md">
           Initializing the Gems table...
         </div>
       }

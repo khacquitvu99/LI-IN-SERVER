@@ -2,23 +2,18 @@
 
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
-import { sanitizeNumericInput } from "@/service/numberHook";
+import {
+  GlassPanel,
+  GlassCell,
+  GlassInput,
+  GlassNumberInput,
+  getMinDateTimeLocal,
+} from "@/components/ui/glass";
 
 interface PolishingProps {
   data: any;
   onChange: React.Dispatch<React.SetStateAction<any>>;
 }
-//lay thoi gian hien tai
-const getMinDateTimeLocal = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  const hours = String(now.getHours()).padStart(2, "0");
-  const minutes = String(now.getMinutes()).padStart(2, "0");
-  
-  return `${year}-${month}-${day}T${hours}:${minutes}`;
-};
 
 export default function Polishing({ data, onChange }: PolishingProps) {
   const searchParams = useSearchParams();
@@ -27,15 +22,18 @@ export default function Polishing({ data, onChange }: PolishingProps) {
 
   const [loading, setLoading] = useState(false);
 
-  // ============== TỰ ĐỘNG LOAD DỮ LIỆU TỪ SQL QUA API ===========
+  // Tự động load dữ liệu từ SQL qua API
   useEffect(() => {
     if (!productId) return;
+
+    let cancelled = false; // bỏ qua kết quả của request cũ khi đổi sản phẩm
 
     async function fetchPolishingData() {
       try {
         setLoading(true);
         const res = await fetch(`/api/polishing?productId=${productId}`);
         const resData = await res.json();
+        if (cancelled) return;
 
         const listData = Array.isArray(resData)
           ? resData
@@ -57,10 +55,12 @@ export default function Polishing({ data, onChange }: PolishingProps) {
             lossWeight: item.lossWeight != null ? Number(item.lossWeight) : 0,
             filingDustWeight:
               item.filingDustWeight != null ? Number(item.filingDustWeight) : 0,
+            // Trước đây gemLoss không được nạp lại từ DB dù API vẫn lưu GemLoss
+            gemLoss: item.gemLoss != null ? Number(item.gemLoss) : 0,
             polishingIMG: item.polishingIMG || "",
           }));
         } else {
-          // Chưa có dữ liệu -> Reset form nhưng giữ lại productId để cho phép Insert mới
+          // Chưa có dữ liệu: reset form nhưng giữ productId để cho phép Insert mới
           onChange((prev: any) => ({
             ...prev,
             productId: String(productId),
@@ -70,28 +70,31 @@ export default function Polishing({ data, onChange }: PolishingProps) {
             finishWeight: 0,
             lossWeight: 0,
             filingDustWeight: 0,
+            gemLoss: 0, // trước đây không reset nên dính giá trị của sản phẩm trước
             polishingIMG: "",
           }));
         }
       } catch (error) {
+        if (cancelled) return;
         console.error("Error fetching polishing data:", error);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     fetchPolishingData();
+    return () => {
+      cancelled = true;
+    };
   }, [productId, onChange]);
 
-  // Handlers thay đổi giá trị input
   const handleChangeField = (field: string, value: any) => {
     onChange((prev: any) => {
       const updated = { ...prev, [field]: value };
 
-      // Luôn cập nhật và tính toán lại lossWeight dựa trên giá trị hiện tại của received và finish
+      // Luôn tính lại lossWeight từ received và finish
       const rec = Number(updated.receivedWeight) || 0;
       const fin = Number(updated.finishWeight) || 0;
-
       const loss = rec - fin;
       updated.lossWeight = loss > 0 ? Number(loss.toFixed(3)) : 0;
 
@@ -99,160 +102,76 @@ export default function Polishing({ data, onChange }: PolishingProps) {
     });
   };
 
+  const rawLoss =
+    (Number(data.receivedWeight) || 0) - (Number(data.finishWeight) || 0);
+  const weightLoss = rawLoss > 0 ? Number(rawLoss.toFixed(3)) : 0;
+
   return (
-    <>
-      <div className="space-y-3 shadow-lg p-5 rounded-2xl">
-        <div className="overflow-x-auto rounded-lg border border-gray-200">
-          <table className="w-full text-sm text-left text-gray-600">
-            <tbody className="divide-y divide-gray-200">
-              {/* DÒNG TR 1: EMPLOYEE NAME & TIME */}
-              <tr className="bg-gray-50/70">
-                {/* NAME */}
-                <td className="px-3 py-2.5 w-1/2" colSpan={2}>
-                  <div className="mb-1 bg-amber-50 rounded-sm">
-                    <span className="inline-block px-2 py-0.5 text-sm font-bold text-amber-900">
-                      Employee Name
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    value={data.employName || ""}
-                    onChange={(e) =>
-                      handleChangeField("employName", e.target.value)
-                    }
-                    placeholder="Enter employee name..."
-                    className="w-full px-2.5 py-1.5 text-sm bg-white border-r-2 rounded-sm border-gray-300 focus:ring-1 focus:ring-amber-400 focus:outline-none font-medium"
-                  />
-                </td>
-                {/* TIME */}
-                <td className="px-3 py-2.5 w-1/2" colSpan={2}>
-                  <div className="mb-1 bg-amber-50 rounded-sm">
-                    <span className="inline-block px-2 py-0.5 text-sm font-bold text-amber-900">
-                      Time
-                    </span>
-                  </div>
-                  <input
-                    type="datetime-local"
-                    value={data.time || ""}
-                    min={getMinDateTimeLocal()}
-                    onChange={(e) => handleChangeField("time", e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-sm bg-white border-r-2 rounded-sm border-gray-300 focus:ring-1 focus:ring-amber-400 focus:outline-none font-medium font-mono"
-                  />
-                </td>
-              </tr>
+    <GlassPanel loading={loading} className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <GlassCell label="Employee Name" htmlFor="polishing-name" loading={loading}>
+          <GlassInput
+            id="polishing-name"
+            type="text"
+            value={data.employName || ""}
+            onChange={(e) => handleChangeField("employName", e.target.value)}
+            placeholder="Enter employee name..."
+            loading={loading}
+          />
+        </GlassCell>
 
-              {/* DÒNG TR 2: CÁC TRƯỜNG CÂN NẶNG & GEM LOSS */}
-              <tr className="bg-white hover:bg-amber-50/10 border-b-2 border-gray-200">
-                {/* Received Weight */}
-                <td className="px-2 py-2.5 w-[25%]">
-                  <div className="mb-1 bg-amber-50 rounded-sm">
-                    <span className="inline-block px-1.5 py-0.5 text-sm font-bold text-amber-900 truncate max-w-full">
-                      Received Weight (gr)
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={data.receivedWeight ?? 0}
-                    onChange={(e) => {
-                      const sanitized = sanitizeNumericInput(e.target.value, {
-                        allowDecimal: true,
-                        allowEmpty: true,
-                      });
-                      handleChangeField(
-                        "receivedWeight",
-                        sanitized === "" ? 0 : Number(sanitized),
-                      );
-                    }}
-                    placeholder="0.0"
-                    className="w-full px-2 py-1.5 text-sm bg-white border-r-2 rounded-sm border-gray-300 focus:ring-1 focus:ring-amber-400 focus:outline-none font-medium font-mono text-right"
-                  />
-                </td>
-
-                {/* Finished Weight */}
-                <td className="px-2 py-2.5 w-[25%]">
-                  <div className="mb-1 bg-amber-50 rounded-sm">
-                    <span className="inline-block px-1.5 py-0.5 text-sm font-bold text-amber-900 truncate max-w-full">
-                      Finished Weight (gr)
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={data.finishWeight ?? 0}
-                    onChange={(e) => {
-                      const sanitized = sanitizeNumericInput(e.target.value, {
-                        allowDecimal: true,
-                        allowEmpty: true,
-                      });
-                      handleChangeField(
-                        "finishWeight",
-                        sanitized === "" ? 0 : Number(sanitized),
-                      );
-                    }}
-                    placeholder="0.0"
-                    className="w-full px-2 py-1.5 text-sm bg-white border-r-2 rounded-sm border-gray-300 focus:ring-1 focus:ring-amber-400 focus:outline-none font-medium font-mono text-right"
-                  />
-                </td>
-
-                {/* Weight Loss (Tự động tính Received - Finished) */}
-                <td className="px-2 py-2.5 w-[25%]">
-                  <div className="mb-1 bg-amber-50 rounded-sm">
-                    <span className="inline-block px-1.5 py-0.5 text-sm font-bold text-red-800 truncate max-w-full">
-                      Weight Loss (gr)
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={
-                      Number(data.receivedWeight || 0) -
-                        Number(data.finishWeight || 0) >
-                      0
-                        ? Number(
-                            (
-                              Number(data.receivedWeight || 0) -
-                              Number(data.finishWeight || 0)
-                            ).toFixed(3),
-                          )
-                        : 0
-                    }
-                    readOnly
-                    placeholder="0.0"
-                    className="w-full px-2 py-1.5 text-sm bg-gray-50 border-r-2 rounded-sm border-gray-300 focus:outline-none text-red-600 font-medium font-mono text-right cursor-not-allowed"
-                  />
-                </td>
-
-                {/* Gem Loss */}
-                <td className="px-2 py-2.5 w-[25%]">
-                  <div className="mb-1 bg-amber-50 rounded-sm">
-                    <span className="inline-block px-1.5 py-0.5 text-sm font-bold text-red-800 border-red-200 truncate max-w-full">
-                      Gem Loss (pcs)
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={data.gemLoss ?? 0}
-                    onChange={(e) => {
-                      const sanitized = sanitizeNumericInput(e.target.value, {
-                        allowDecimal: true,
-                        allowEmpty: true,
-                      });
-                      handleChangeField(
-                        "gemLoss",
-                        sanitized === "" ? 0 : Number(sanitized),
-                      );
-                    }}
-                    placeholder="0.0"
-                    className="w-full px-2 py-1.5 text-sm bg-white border-r-2 rounded-sm border-gray-300 focus:ring-1 focus:ring-amber-400 focus:outline-none text-red-600 font-medium font-mono text-right"
-                  />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <GlassCell label="Time" htmlFor="polishing-time">
+          <GlassInput
+            id="polishing-time"
+            type="datetime-local"
+            mono
+            value={data.time || ""}
+            min={getMinDateTimeLocal()}
+            onChange={(e) => handleChangeField("time", e.target.value)}
+            loading={loading}
+          />
+        </GlassCell>
       </div>
-    </>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <GlassCell label="Received Weight (gr)" htmlFor="polishing-received">
+          <GlassNumberInput
+            id="polishing-received"
+            value={data.receivedWeight}
+            onValueChange={(n) => handleChangeField("receivedWeight", n)}
+            loading={loading}
+          />
+        </GlassCell>
+
+        <GlassCell label="Finished Weight (gr)" htmlFor="polishing-finished">
+          <GlassNumberInput
+            id="polishing-finished"
+            value={data.finishWeight}
+            onValueChange={(n) => handleChangeField("finishWeight", n)}
+            loading={loading}
+          />
+        </GlassCell>
+
+        <GlassCell label="Weight Loss (gr)" htmlFor="polishing-loss" tone="danger">
+          <GlassNumberInput
+            id="polishing-loss"
+            tone="danger"
+            readOnly
+            value={weightLoss}
+            loading={loading}
+          />
+        </GlassCell>
+
+        <GlassCell label="Gem Loss (pcs)" htmlFor="polishing-gemloss" tone="danger">
+          <GlassNumberInput
+            id="polishing-gemloss"
+            tone="danger"
+            value={data.gemLoss}
+            onValueChange={(n) => handleChangeField("gemLoss", n)}
+            loading={loading}
+          />
+        </GlassCell>
+      </div>
+    </GlassPanel>
   );
 }

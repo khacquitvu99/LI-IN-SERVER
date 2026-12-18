@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      grillz: data ?? [],
+      grillz: Array.isArray(data) ? data : data ? [data] : [],
     });
   } catch (error: any) {
     console.error("Error GET Grillz API:", error);
@@ -37,7 +37,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { productId, quantity, styleName, grillzImage, image } = body;
+    const { productId, styleName } = body;
+    const quantity = body.quantity ?? body.quality;
 
     const pID = productId || body.productID;
 
@@ -48,20 +49,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Xử lý gom mảng ảnh thành chuỗi phân tách bằng dấu phẩy
-    const rawImages = grillzImage || image;
-    let imageValue = "";
-    if (Array.isArray(rawImages)) {
-      imageValue = rawImages.join(",");
-    } else if (typeof rawImages === "string") {
-      imageValue = rawImages;
-    }
-
     const payload = {
       ProductID: Number(pID),
       Quantity: quantity === "" || quantity == null ? 0 : Number(quantity),
       StyleName: styleName || "",
-      GrillzImage: imageValue, // Khớp chính xác với cột GrillzImage trong SQL Server
     };
 
     await dbInsert(TABLE_NAME, payload);
@@ -84,7 +75,8 @@ export async function PUT(request: NextRequest) {
   try {
     const body = await request.json();
     console.log("Body nhận được ở API:", body);
-    const { productId, quantity, styleName, grillzImage, image } = body;
+    const { productId, styleName } = body;
+    const quantity = body.quantity ?? body.quality;
 
     const pID = productId || body.productID;
 
@@ -95,22 +87,12 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    // Xử lý gom mảng ảnh thành chuỗi phân tách bằng dấu phẩy
-    const rawImages = grillzImage || image;
-    let imageValue = "";
-    if (Array.isArray(rawImages)) {
-      imageValue = rawImages.join(",");
-    } else if (typeof rawImages === "string") {
-      imageValue = rawImages;
-    }
-
     const existing = await dbGetByField(TABLE_NAME, ID_FIELD, Number(pID));
 
     const payload = {
       ProductID: Number(pID),
       Quantity: quantity === "" || quantity == null ? 0 : Number(quantity),
       StyleName: styleName || "",
-      GrillzImage: imageValue, // Khớp chính xác với cột GrillzImage trong SQL Server
     };
 
     if (

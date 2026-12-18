@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, X, Package, Image as ImageIcon } from "lucide-react";
+import { Plus, X, Package, Image as ImageIcon, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { OrderProductTab } from "@/types";
 import {
@@ -9,6 +9,19 @@ import {
   GEM_TYPE_OPTIONS,
   CUSTOMER_CODE,
 } from "@/components/attribute";
+
+/* ---- Các lớp dùng chung cho hiệu ứng Liquid Glass (đồng bộ Sidebar) ---- */
+const GLASS_EDGE =
+  "shadow-[0_8px_32px_rgba(120,80,0,0.12),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1px_0_rgba(255,255,255,0.25)]";
+
+const GLASS_PANEL =
+  "rounded-2xl border border-white/60 bg-white/45 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_4px_16px_rgba(120,80,0,0.06)]";
+
+const GLASS_INPUT =
+  "w-full px-3 py-2 text-sm bg-white/60 text-gray-900 border border-white/70 rounded-xl backdrop-blur-sm shadow-[inset_0_1px_2px_rgba(120,80,0,0.06),0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 focus:bg-white/85 focus:ring-2 focus:ring-amber-400/50 focus:border-amber-400/70 focus:outline-none placeholder:text-gray-400";
+
+const GLASS_AMBER_BTN =
+  "group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl border border-white/50 bg-linear-to-b from-amber-300/90 to-amber-500/90 text-white font-bold backdrop-blur-md backdrop-saturate-150 select-none shadow-[0_6px_20px_rgba(245,158,11,0.45),inset_0_1px_0_rgba(255,255,255,0.7),inset_0_-1px_0_rgba(180,83,9,0.25)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:from-amber-300 hover:to-amber-500 hover:shadow-[0_10px_28px_rgba(245,158,11,0.55),inset_0_1px_0_rgba(255,255,255,0.85)] active:translate-y-0 active:scale-[0.97] cursor-pointer disabled:opacity-60 disabled:pointer-events-none";
 
 export default function BusinessPage() {
   // Quản lý danh sách các tab sản phẩm
@@ -222,7 +235,7 @@ export default function BusinessPage() {
 
       if (result.success) {
         try {
-          // 🔥 Lấy trực tiếp mảng productIds từ response POST trả về (Sạch sẽ, không gọi GET lookup nữa)
+          // Lấy trực tiếp mảng productIds từ response POST trả về
           const productIds: number[] =
             result.productIds || (result.productId ? [result.productId] : []);
 
@@ -239,7 +252,6 @@ export default function BusinessPage() {
                 }),
               });
             }
-           
           } else {
             console.warn("⚠️ Không tìm thấy productIds trong response.");
           }
@@ -264,360 +276,438 @@ export default function BusinessPage() {
       setIsSaving(false);
     }
   };
+
   return (
-    <div className="min-h-screen bg-white text-gray-800 font-sans pb-16">
-      <main className="pt-8 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        <div className="bg-white border border-gray-200/80 rounded-2xl p-6 shadow-xs space-y-6">
-          {/* ================= HEADER & TAB NAVIGATION ================= */}
-          <div className="border-b border-amber-200/80 pb-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <div className="w-1.5 h-6 bg-amber-500 rounded-full" />
-                <h2 className="text-lg font-bold text-gray-900 uppercase tracking-tight">
-                  Order Initialization & Crafting Details
-                </h2>
-              </div>
+    <div className="relative min-h-screen overflow-hidden bg-linear-to-br from-amber-50/70 via-stone-50 to-orange-50/60 pb-16 font-sans text-gray-800">
+      {/* Các mảng ánh sáng nền (Ambient blobs) để hiệu ứng kính mờ nổi bật */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -top-24 -left-24 h-96 w-96 rounded-full bg-amber-300/25 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed right-0 bottom-0 h-96 w-96 rounded-full bg-orange-200/30 blur-3xl"
+      />
 
-              {/* ADD PRODUCT BUTTON */}
-              <button
-                type="button"
-                onClick={handleAddProduct}
-                className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                Add Product
-              </button>
-            </div>
+      <main className="relative mx-auto max-w-5xl space-y-6 px-4 pt-8 sm:px-6 lg:px-8">
+        {/* ================= MAIN GLASS CARD ================= */}
+        <div
+          className={`relative overflow-hidden rounded-3xl border border-white/60 bg-white/85 p-6 backdrop-blur-2xl backdrop-saturate-150 supports-backdrop-filter:bg-white/40 sm:p-7 ${GLASS_EDGE} space-y-6`}
+        >
+          {/* Lớp ánh sáng khuếch tán phủ mặt kính */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-3xl bg-linear-to-br from-white/65 via-white/10 to-amber-200/20"
+          />
 
-            {/* PRODUCT TABS BAR */}
-            <div className="flex items-center gap-2 overflow-x-auto pt-1 pb-1">
-              {products.map((prod) => {
-                const isActive = prod.id === activeTabId;
-                return (
-                  <div
-                    key={prod.id}
-                    onClick={() => setActiveTabId(prod.id)}
-                    className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border transition-all shrink-0 ${
-                      isActive
-                        ? "bg-amber-500 text-white border-amber-500 shadow-xs"
-                        : "bg-amber-50/60 text-amber-900 border-amber-200 hover:bg-amber-100/80"
-                    }`}
-                  >
-                    <Package className="w-3.5 h-3.5" />
-                    <span>{prod.productName}</span>
-                    {products.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={(e) => handleRemoveProduct(prod.id, e)}
-                        className={`p-0.5 rounded-full transition-colors ${
-                          isActive
-                            ? "hover:bg-amber-600 text-white"
-                            : "hover:bg-amber-200 text-amber-800"
-                        }`}
-                        title="Remove product"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    )}
+          <div className="relative space-y-6">
+            {/* ================= HEADER & TAB NAVIGATION ================= */}
+            <div className="space-y-4 border-b border-white/60 pb-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-9 w-9 place-items-center rounded-xl border border-white/50 bg-linear-to-b from-amber-300 to-amber-500 text-white shadow-[0_4px_14px_rgba(245,158,11,0.45),inset_0_1px_0_rgba(255,255,255,0.7)]">
+                    <Package className="h-4.5 w-4.5" strokeWidth={2.25} />
                   </div>
-                );
-              })}
-            </div>
-          </div>
+                  <div>
+                    <h2 className="text-base font-bold uppercase tracking-tight text-gray-900 sm:text-lg">
+                      Order Initialization &amp; Crafting Details
+                    </h2>
+                    <p className="text-[11px] font-semibold text-amber-700/90">
+                      {products.length} product tab(s) in this order
+                    </p>
+                  </div>
+                </div>
 
-          {/* ================= RENDER ACTIVE TAB CONTENT ================= */}
-          {products.map((prod) => {
-            const isActive = prod.id === activeTabId;
-            if (!isActive) return null;
-
-            return (
-              <div key={prod.id} className="space-y-6">
-                {/* Tên sản phẩm chỉnh sửa trực tiếp */}
-                <div>
-                  <input
-                    type="text"
-                    value={prod.productName}
-                    onChange={(e) =>
-                      handleFieldChange("productName", e.target.value)
-                    }
-                    placeholder="Enter product name..."
-                    className="text-md font-bold text-amber-700 uppercase tracking-tight w-full border-b border-transparent focus:border-amber-500 focus:outline-none transition-all py-1"
+                {/* ADD PRODUCT BUTTON */}
+                <button
+                  type="button"
+                  onClick={handleAddProduct}
+                  className={`${GLASS_AMBER_BTN} py-1.5 pl-1.5 pr-3.5 text-xs`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-2 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/50 to-transparent"
                   />
-                </div>
-
-                {/* TABLE 1: GENERAL INFORMATION */}
-                <div className="space-y-2">
-                  <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">
-                    1. General Information
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-linear-to-r from-transparent via-white/60 to-transparent opacity-0 transition-all duration-700 ease-out group-hover:left-[130%] group-hover:opacity-100"
+                  />
+                  <span className="relative grid h-6 w-6 place-items-center rounded-lg border border-white/50 bg-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]">
+                    <Plus
+                      className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90"
+                      strokeWidth={2.5}
+                    />
                   </span>
-                  <div className="overflow-x-auto rounded-xl border border-gray-200">
-                    <table className="w-full text-sm text-left text-gray-700">
-                      <thead className="text-xs text-gray-700 uppercase bg-amber-50/80 border-b border-gray-200 font-semibold">
-                        <tr>
-                          <th className="px-3 py-3 w-40">No. Order</th>
-                          <th className="px-3 py-3 min-w-52">Customer Code</th>
-                          <th className="px-3 py-3 w-40">Date Created</th>
-                          <th className="px-3 py-3 w-40">Date Finished</th>
-                        </tr>
-                      </thead>
-                      <tbody className="bg-white">
-                        <tr>
-                          {/* No.Oder */}
-                          <td className="p-2 align-top">
-                            <input
-                              type="text"
-                              value={prod.noOrder}
-                              onChange={(e) =>
-                                handleFieldChange("noOrder", e.target.value)
-                              }
-                              className="w-full px-2.5 py-1.5 text-sm font-semibold bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 focus:outline-none"
-                            />
-                          </td>
-                          {/* CustomerCode */}
-                          <td className="p-2 align-top space-y-1.5">
-                            <select
-                              value={prod.category}
-                              onChange={(e) =>
-                                handleFieldChange("category", e.target.value)
-                              }
-                              className="w-full px-2.5 py-1.5 text-sm bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 focus:outline-none cursor-pointer"
-                            >
-                              <option value="">-- Select Custom Code --</option>
-                              {CUSTOMER_CODE.map((opt, idx) => {
-                                // Lấy giá trị string an toàn từ object
-                                const val =
-                                  typeof opt === "object" && opt !== null
-                                    ? opt.value
-                                    : opt;
-                                const lbl =
-                                  typeof opt === "object" && opt !== null
-                                    ? opt.label
-                                    : opt;
-
-                                return (
-                                  <option key={idx} value={val}>
-                                    {lbl}
-                                  </option>
-                                );
-                              })}
-                            </select>
-                            {prod.category === "Other..." && (
-                              <input
-                                type="text"
-                                value={prod.customCategory}
-                                onChange={(e) =>
-                                  handleFieldChange(
-                                    "customCategory",
-                                    e.target.value,
-                                  )
-                                }
-                                placeholder="Enter custom name..."
-                                className="w-full px-2.5 py-1 text-xs bg-amber-50/30 border border-amber-300 rounded-lg focus:outline-none"
-                              />
-                            )}
-                          </td>
-                          {/* DateCreate */}
-                          <td className="p-2 align-top">
-                            <input
-                              type="date"
-                              value={prod.dateCreated}
-                              onChange={(e) =>
-                                handleFieldChange("dateCreated", e.target.value)
-                              }
-                              className="w-full px-2 py-1.5 text-xs bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 focus:outline-none text-gray-700"
-                            />
-                          </td>
-                          {/* DateFinish */}
-                          <td className="p-2 align-top">
-                            <input
-                              type="date"
-                              value={prod.dateFinished}
-                              onChange={(e) =>
-                                handleFieldChange(
-                                  "dateFinished",
-                                  e.target.value,
-                                )
-                              }
-                              className="w-full px-2 py-1.5 text-xs bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 focus:outline-none text-gray-700"
-                            />
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* TABLE 2: TECHNICAL DETAILS & IMAGES */}
-                <div className="space-y-2">
-                  <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">
-                    2. Technical Details & Images
-                  </span>
-                  <div className="overflow-x-auto rounded-xl border border-gray-200">
-                    <table className="w-full text-sm text-left text-gray-700">
-                      <thead className="text-xs text-gray-700 uppercase bg-amber-50/80 border-b border-gray-200 font-semibold">
-                        <tr>
-                          <th className="px-3 py-3 w-56">MATERIAL</th>
-                          <th className="px-3 py-3 w-60">GEM TYPE</th>
-                          <th className="px-3 py-3 text-right">IMAGES</th>
-                        </tr>
-                      </thead>
-                      <tbody className="bg-white">
-                        <tr>
-                          {/* Chất liệu */}
-                          <td className="p-2 align-top space-y-1.5">
-                            <select
-                              value={prod.material}
-                              onChange={(e) =>
-                                handleFieldChange("material", e.target.value)
-                              }
-                              className="w-full px-2.5 py-1.5 text-sm bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 focus:outline-none cursor-pointer"
-                            >
-                              {MATERIAL_OPTIONS.map((opt, idx) => {
-                                // Lấy giá trị string an toàn từ object
-                                const val =
-                                  typeof opt === "object" && opt !== null
-                                    ? opt.value
-                                    : opt;
-                                const lbl =
-                                  typeof opt === "object" && opt !== null
-                                    ? opt.label
-                                    : opt;
-
-                                return (
-                                  <option key={idx} value={val}>
-                                    {lbl}
-                                  </option>
-                                );
-                              })}
-                            </select>
-                            {prod.material === "Other..." && (
-                              <input
-                                type="text"
-                                value={prod.customMaterial}
-                                onChange={(e) =>
-                                  handleFieldChange(
-                                    "customMaterial",
-                                    e.target.value,
-                                  )
-                                }
-                                placeholder="Enter custom material..."
-                                className="w-full px-2.5 py-1 text-xs bg-amber-50/30 border border-amber-300 rounded-lg focus:outline-none"
-                              />
-                            )}
-                          </td>
-                          {/* Gem Type */}
-                          <td className="p-2 align-top space-y-1.5">
-                            <select
-                              value={prod.gemType}
-                              onChange={(e) =>
-                                handleFieldChange("gemType", e.target.value)
-                              }
-                              className="w-full px-2.5 py-1.5 text-sm bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 focus:outline-none cursor-pointer"
-                            >
-                              {GEM_TYPE_OPTIONS.map((opt, idx) => {
-                                // Lấy giá trị string an toàn từ object
-                                const val =
-                                  typeof opt === "object" && opt !== null
-                                    ? opt.value
-                                    : opt;
-                                const lbl =
-                                  typeof opt === "object" && opt !== null
-                                    ? opt.label
-                                    : opt;
-
-                                return (
-                                  <option key={idx} value={val}>
-                                    {lbl}
-                                  </option>
-                                );
-                              })}
-                            </select>
-                            {prod.gemType === "Other..." && (
-                              <input
-                                type="text"
-                                value={prod.customGemType}
-                                onChange={(e) =>
-                                  handleFieldChange(
-                                    "customGemType",
-                                    e.target.value,
-                                  )
-                                }
-                                placeholder="Enter custom gem type..."
-                                className="w-full px-2.5 py-1 text-xs bg-amber-50/30 border border-amber-300 rounded-lg focus:outline-none"
-                              />
-                            )}
-                          </td>
-                          {/* Hinh anh */}
-                          <td className="p-2 align-top">
-                            <div className="flex items-center justify-end gap-2 flex-wrap">
-                              {prod.imageUrls.map((url, imgIdx) => (
-                                <div
-                                  key={imgIdx}
-                                  className="relative group w-10 h-10 rounded-xl border border-gray-200 overflow-hidden shrink-0 shadow-2xs"
-                                >
-                                  <img
-                                    src={url}
-                                    alt={`Preview ${imgIdx + 1}`}
-                                    className="w-full h-full object-cover"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveImage(imgIdx)}
-                                    className="absolute inset-0 bg-black/60 text-white opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity cursor-pointer"
-                                    title="Delete image"
-                                  >
-                                    <X className="w-4 h-4" />
-                                  </button>
-                                </div>
-                              ))}
-                              <label
-                                className="w-10 h-10 rounded-xl border border-dashed border-gray-300 hover:border-amber-500 bg-gray-50/80 hover:bg-amber-50/50 flex items-center justify-center text-gray-400 hover:text-amber-600 cursor-pointer transition-all shrink-0"
-                                title="Upload images"
-                              >
-                                <ImageIcon className="w-5 h-5" />
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  multiple
-                                  onChange={handleMultipleImageUpload}
-                                  className="hidden"
-                                />
-                              </label>
-                            </div>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* 3: FEEDBACK */}
-                <div className="space-y-2">
-                  <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">
-                    3. Feedback
-                  </span>
-                  <textarea
-                    value={prod.feedback}
-                    onChange={(e) =>
-                      handleFieldChange("feedback", e.target.value)
-                    }
-                    placeholder="Enter feedback..."
-                    className="w-full px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 focus:outline-none text-gray-700 resize-none"
-                    rows={3}
-                  ></textarea>
-                </div>
+                  <span className="relative">Add Product</span>
+                </button>
               </div>
-            );
-          })}
+
+              {/* PRODUCT TABS BAR */}
+              <div className="flex items-center gap-2 overflow-x-auto pt-1 pb-1">
+                {products.map((prod) => {
+                  const isActive = prod.id === activeTabId;
+                  return (
+                    <div
+                      key={prod.id}
+                      onClick={() => setActiveTabId(prod.id)}
+                      className={`group relative flex shrink-0 cursor-pointer items-center gap-2 overflow-hidden rounded-2xl border px-3 py-1.5 text-xs font-bold transition-all duration-300 select-none active:scale-[0.97] ${
+                        isActive
+                          ? "border-white/50 bg-linear-to-b from-amber-300/90 to-amber-500/90 text-white shadow-[0_6px_16px_rgba(245,158,11,0.4),inset_0_1px_0_rgba(255,255,255,0.7)]"
+                          : "border-white/60 bg-white/45 text-gray-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] hover:bg-white/70 hover:text-amber-700"
+                      }`}
+                    >
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-2 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/45 to-transparent"
+                        />
+                      )}
+                      <Package className="relative h-3.5 w-3.5" />
+                      <span className="relative">{prod.productName}</span>
+                      {products.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleRemoveProduct(prod.id, e)}
+                          className={`relative rounded-full p-0.5 transition-colors cursor-pointer ${
+                            isActive
+                              ? "text-white hover:bg-white/25"
+                              : "text-gray-500 hover:bg-amber-200/70 hover:text-amber-900"
+                          }`}
+                          title="Remove product"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* ================= RENDER ACTIVE TAB CONTENT ================= */}
+            {products.map((prod) => {
+              const isActive = prod.id === activeTabId;
+              if (!isActive) return null;
+
+              return (
+                <div key={prod.id} className="space-y-6">
+                  {/* Tên sản phẩm chỉnh sửa trực tiếp */}
+                  <div>
+                    <label className="mb-1 block px-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                      Product Name
+                    </label>
+                    <input
+                      type="text"
+                      value={prod.productName}
+                      onChange={(e) =>
+                        handleFieldChange("productName", e.target.value)
+                      }
+                      placeholder="Enter product name..."
+                      className="w-full rounded-xl border border-white/60 bg-white/40 px-3.5 py-2 text-base font-bold uppercase tracking-tight text-amber-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] transition-all focus:border-amber-400/70 focus:bg-white/75 focus:ring-2 focus:ring-amber-400/40 focus:outline-none"
+                    />
+                  </div>
+
+                  {/* TABLE 1: GENERAL INFORMATION */}
+                  <div className="space-y-2">
+                    <span className="inline-block px-1 text-xs font-bold uppercase tracking-wider text-amber-800">
+                      1. General Information
+                    </span>
+                    <div className={`overflow-x-auto ${GLASS_PANEL}`}>
+                      <table className="w-full text-left text-sm text-gray-700">
+                        <thead className="border-b border-white/60 bg-amber-100/40 text-[11px] font-bold uppercase tracking-wider text-amber-900/90">
+                          <tr>
+                            <th className="w-40 px-3.5 py-3">No. Order</th>
+                            <th className="min-w-52 px-3.5 py-3">
+                              Customer Code
+                            </th>
+                            <th className="w-44 px-3.5 py-3">Date Created</th>
+                            <th className="w-44 px-3.5 py-3">Date Finished</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            {/* No.Order */}
+                            <td className="p-2.5 align-top">
+                              <input
+                                type="text"
+                                value={prod.noOrder}
+                                onChange={(e) =>
+                                  handleFieldChange("noOrder", e.target.value)
+                                }
+                                className={`${GLASS_INPUT} font-bold`}
+                              />
+                            </td>
+                            {/* CustomerCode */}
+                            <td className="space-y-1.5 p-2.5 align-top">
+                              <select
+                                value={prod.category}
+                                onChange={(e) =>
+                                  handleFieldChange("category", e.target.value)
+                                }
+                                className={`${GLASS_INPUT} cursor-pointer`}
+                              >
+                                <option value="">
+                                  -- Select Custom Code --
+                                </option>
+                                {CUSTOMER_CODE.map((opt, idx) => {
+                                  const val =
+                                    typeof opt === "object" && opt !== null
+                                      ? opt.value
+                                      : opt;
+                                  const lbl =
+                                    typeof opt === "object" && opt !== null
+                                      ? opt.label
+                                      : opt;
+
+                                  return (
+                                    <option key={idx} value={val}>
+                                      {lbl}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                              {prod.category === "Other..." && (
+                                <input
+                                  type="text"
+                                  value={prod.customCategory}
+                                  onChange={(e) =>
+                                    handleFieldChange(
+                                      "customCategory",
+                                      e.target.value,
+                                    )
+                                  }
+                                  placeholder="Enter custom name..."
+                                  className={`${GLASS_INPUT} py-1.5 text-xs`}
+                                />
+                              )}
+                            </td>
+                            {/* DateCreate */}
+                            <td className="p-2.5 align-top">
+                              <input
+                                type="date"
+                                value={prod.dateCreated}
+                                onChange={(e) =>
+                                  handleFieldChange(
+                                    "dateCreated",
+                                    e.target.value,
+                                  )
+                                }
+                                className={`${GLASS_INPUT} text-xs`}
+                              />
+                            </td>
+                            {/* DateFinish */}
+                            <td className="p-2.5 align-top">
+                              <input
+                                type="date"
+                                value={prod.dateFinished}
+                                onChange={(e) =>
+                                  handleFieldChange(
+                                    "dateFinished",
+                                    e.target.value,
+                                  )
+                                }
+                                className={`${GLASS_INPUT} text-xs`}
+                              />
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* TABLE 2: TECHNICAL DETAILS */}
+                  <div className="space-y-2">
+                    <span className="inline-block px-1 text-xs font-bold uppercase tracking-wider text-amber-800">
+                      2. Technical Details
+                    </span>
+                    <div className={`overflow-x-auto ${GLASS_PANEL}`}>
+                      <table className="w-full text-left text-sm text-gray-700">
+                        <thead className="border-b border-white/60 bg-amber-100/40 text-[11px] font-bold uppercase tracking-wider text-amber-900/90">
+                          <tr>
+                            <th className="w-1/2 px-3.5 py-3">MATERIAL</th>
+                            <th className="w-1/2 px-3.5 py-3">GEM TYPE</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            {/* Chất liệu */}
+                            <td className="space-y-1.5 p-2.5 align-top">
+                              <select
+                                value={prod.material}
+                                onChange={(e) =>
+                                  handleFieldChange("material", e.target.value)
+                                }
+                                className={`${GLASS_INPUT} cursor-pointer`}
+                              >
+                                {MATERIAL_OPTIONS.map((opt, idx) => {
+                                  const val =
+                                    typeof opt === "object" && opt !== null
+                                      ? opt.value
+                                      : opt;
+                                  const lbl =
+                                    typeof opt === "object" && opt !== null
+                                      ? opt.label
+                                      : opt;
+
+                                  return (
+                                    <option key={idx} value={val}>
+                                      {lbl}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                              {prod.material === "Other..." && (
+                                <input
+                                  type="text"
+                                  value={prod.customMaterial}
+                                  onChange={(e) =>
+                                    handleFieldChange(
+                                      "customMaterial",
+                                      e.target.value,
+                                    )
+                                  }
+                                  placeholder="Enter custom material..."
+                                  className={`${GLASS_INPUT} py-1.5 text-xs`}
+                                />
+                              )}
+                            </td>
+                            {/* Gem Type */}
+                            <td className="space-y-1.5 p-2.5 align-top">
+                              <select
+                                value={prod.gemType}
+                                onChange={(e) =>
+                                  handleFieldChange("gemType", e.target.value)
+                                }
+                                className={`${GLASS_INPUT} cursor-pointer`}
+                              >
+                                {GEM_TYPE_OPTIONS.map((opt, idx) => {
+                                  const val =
+                                    typeof opt === "object" && opt !== null
+                                      ? opt.value
+                                      : opt;
+                                  const lbl =
+                                    typeof opt === "object" && opt !== null
+                                      ? opt.label
+                                      : opt;
+
+                                  return (
+                                    <option key={idx} value={val}>
+                                      {lbl}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                              {prod.gemType === "Other..." && (
+                                <input
+                                  type="text"
+                                  value={prod.customGemType}
+                                  onChange={(e) =>
+                                    handleFieldChange(
+                                      "customGemType",
+                                      e.target.value,
+                                    )
+                                  }
+                                  placeholder="Enter custom gem type..."
+                                  className={`${GLASS_INPUT} py-1.5 text-xs`}
+                                />
+                              )}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* 3: IMAGES */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between px-1">
+                      <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                        3. Images
+                      </span>
+                      <span className="rounded-full border border-white/60 bg-white/50 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600">
+                        {prod.imageUrls.length} image(s)
+                      </span>
+                    </div>
+
+                    <div
+                      className={`grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 lg:grid-cols-4 ${GLASS_PANEL}`}
+                    >
+                      {prod.imageUrls.map((url, imgIdx) => (
+                        <div
+                          key={imgIdx}
+                          className="group relative aspect-square overflow-hidden rounded-2xl border border-white/70 bg-white/60 shadow-[0_6px_18px_rgba(120,80,0,0.08)]"
+                        >
+                          <img
+                            src={url}
+                            alt={`Preview ${imgIdx + 1}`}
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+
+                          {/* Số thứ tự */}
+                          <span className="absolute top-2 left-2 rounded-lg border border-white/30 bg-black/45 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-md">
+                            {imgIdx + 1}
+                          </span>
+
+                          {/* Nút xóa */}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImage(imgIdx)}
+                            className="absolute top-2 right-2 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-black/55 text-white opacity-0 backdrop-blur-md transition-all hover:bg-red-500/90 group-hover:opacity-100"
+                            title="Delete image"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+
+                      {/* Ô upload cùng kích thước với ảnh */}
+                      <label
+                        className="group flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-amber-300/70 bg-white/40 text-amber-700/70 backdrop-blur-sm transition-all duration-300 hover:border-amber-400 hover:bg-white/70 hover:text-amber-700"
+                        title="Upload images"
+                      >
+                        <span className="grid h-11 w-11 place-items-center rounded-xl border border-white/60 bg-white/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-transform duration-300 group-hover:scale-110">
+                          <ImageIcon className="h-6 w-6" />
+                        </span>
+                        <span className="text-xs font-bold">Add images</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={handleMultipleImageUpload}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* 4: FEEDBACK */}
+                  <div className="space-y-2">
+                    <span className="inline-block px-1 text-xs font-bold uppercase tracking-wider text-amber-800">
+                      4. Feedback
+                    </span>
+                    <textarea
+                      value={prod.feedback}
+                      onChange={(e) =>
+                        handleFieldChange("feedback", e.target.value)
+                      }
+                      placeholder="Enter feedback..."
+                      className={`${GLASS_INPUT} resize-none rounded-2xl`}
+                      rows={3}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* Notification */}
         {message && (
           <div
-            className={`p-3 rounded-xl text-sm font-medium ${
+            className={`rounded-2xl border px-4 py-3 text-sm font-semibold backdrop-blur-xl shadow-[0_6px_20px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] ${
               message.type === "success"
-                ? "bg-green-50 text-green-700 border border-green-200"
-                : "bg-red-50 text-red-700 border border-red-200"
+                ? "border-emerald-200/80 bg-emerald-50/75 text-emerald-800"
+                : "border-red-200/80 bg-red-50/75 text-red-700"
             }`}
           >
             {message.text}
@@ -625,15 +715,14 @@ export default function BusinessPage() {
         )}
 
         {/* Action Button Footer */}
-        <div className="flex items-center justify-between gap-3 pt-2">
-          {/* Go back Couting */}
-          <Link href="/counting">
-            <button
-              type="button"
-              className="px-3.5 py-2 bg-white hover:bg-amber-50 text-amber-900 border border-amber-300 text-sm font-semibold rounded-lg shadow-2xs transition-all duration-150 flex items-center gap-1.5 active:scale-95 cursor-pointer"
-            >
-              <span>←</span> Go back
-            </button>
+        <div className="flex items-center justify-between gap-3 pt-1">
+          {/* Go back Counting */}
+          <Link
+            href="/counting"
+            className="group inline-flex items-center gap-2 rounded-2xl border border-white/70 bg-white/55 px-4 py-2.5 text-sm font-bold text-gray-700 backdrop-blur-xl shadow-[0_6px_18px_rgba(120,80,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/80 hover:text-amber-700 active:scale-[0.97]"
+          >
+            <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
+            <span>Go back</span>
           </Link>
 
           {/* Create Order */}
@@ -641,15 +730,23 @@ export default function BusinessPage() {
             type="button"
             disabled={isSaving}
             onClick={handleSaveToDatabase}
-            className="px-6 py-2.5 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white font-semibold text-sm rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-2"
+            className={`${GLASS_AMBER_BTN} px-6 py-2.5 text-sm uppercase tracking-wide`}
           >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-3 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/50 to-transparent"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-linear-to-r from-transparent via-white/60 to-transparent opacity-0 transition-all duration-700 ease-out group-hover:left-[130%] group-hover:opacity-100"
+            />
             {isSaving ? (
               <>
-                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Saving to database...
+                <span className="relative h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                <span className="relative">Saving to database...</span>
               </>
             ) : (
-              "CREATE ORDER"
+              <span className="relative">Create Order</span>
             )}
           </button>
         </div>

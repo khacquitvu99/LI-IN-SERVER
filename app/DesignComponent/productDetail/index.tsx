@@ -22,6 +22,13 @@ interface ProductDetailsContentProps {
   parentCategory?: ParentCategory;
 }
 
+/* ---- Các lớp dùng chung cho hiệu ứng Liquid Glass (đồng bộ Sidebar) ---- */
+const GLASS_EDGE =
+  "shadow-[0_8px_32px_rgba(120,80,0,0.12),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1px_0_rgba(255,255,255,0.25)]";
+
+const GLASS_AMBER_BTN =
+  "group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl border border-white/50 bg-linear-to-b from-amber-300/90 to-amber-500/90 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white backdrop-blur-md backdrop-saturate-150 select-none shadow-[0_6px_20px_rgba(245,158,11,0.45),inset_0_1px_0_rgba(255,255,255,0.7),inset_0_-1px_0_rgba(180,83,9,0.25)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:from-amber-300 hover:to-amber-500 hover:shadow-[0_10px_28px_rgba(245,158,11,0.55),inset_0_1px_0_rgba(255,255,255,0.85)] active:translate-y-0 active:scale-[0.97] cursor-pointer disabled:opacity-50 disabled:pointer-events-none";
+
 function splitImageList(raw?: any): string[] {
   if (!raw) return [];
   const arr = Array.isArray(raw) ? raw : String(raw).split(",");
@@ -350,113 +357,172 @@ export default function ProductDetailsContent({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-3 pt-2">
-        <div className="flex items-center gap-2 text-amber-700 font-bold text-sm uppercase tracking-wider">
-          <Package className="h-6 w-6" />
-          <span>Design 3D Process</span>
+    <div
+      className={`relative overflow-hidden rounded-3xl border border-white/60 bg-white/85 p-5 backdrop-blur-2xl backdrop-saturate-150 supports-backdrop-filter:bg-white/40 sm:p-6 ${GLASS_EDGE} space-y-6`}
+    >
+      {/* Lớp ánh sáng khuếch tán phủ mặt kính */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-3xl bg-linear-to-br from-white/65 via-white/10 to-amber-200/20"
+      />
+
+      <div className="relative space-y-6">
+        {/* HEADER */}
+        <div className="flex items-center justify-between border-b border-white/60 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="grid h-9 w-9 place-items-center rounded-xl border border-white/50 bg-linear-to-b from-amber-300 to-amber-500 text-white shadow-[0_4px_14px_rgba(245,158,11,0.45),inset_0_1px_0_rgba(255,255,255,0.7)]">
+              <Package className="h-5 w-5" strokeWidth={2.25} />
+            </div>
+            <div>
+              <h2 className="text-base font-bold uppercase tracking-wider text-gray-900">
+                Design 3D Process
+              </h2>
+              <p className="text-[11px] font-semibold text-amber-700/90">
+                {subTab === 0 ? "Design Workflow" : "3D Export Workflow"}
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="border-b border-amber-200/60 pb-2"></div>
-      </div>
 
-      {/* Tabs */}
-      <div className="flex items-center gap-2 bg-gray-50 p-1.5 rounded-xl border border-gray-200">
-        <button
-          type="button"
-          onClick={() => setSubTab(0)}
-          className={`flex-1 py-2 px-4 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-            subTab === 0
-              ? "bg-amber-500 text-white shadow-sm shadow-amber-500/30"
-              : "text-gray-500 hover:text-gray-900 hover:bg-gray-200/60"
-          }`}
-        >
-          Design
-        </button>
+        {/* TABS */}
+        <div className="flex items-center gap-2 rounded-2xl border border-white/60 bg-white/45 p-1.5 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_4px_16px_rgba(120,80,0,0.06)]">
+          <button
+            type="button"
+            onClick={() => setSubTab(0)}
+            className={`group relative flex-1 cursor-pointer overflow-hidden rounded-xl py-2 px-4 text-xs font-bold uppercase tracking-wider transition-all duration-300 select-none active:scale-[0.98] ${
+              subTab === 0
+                ? "border border-white/50 bg-linear-to-b from-amber-300/90 to-amber-500/90 text-white shadow-[0_6px_16px_rgba(245,158,11,0.4),inset_0_1px_0_rgba(255,255,255,0.7)]"
+                : "border border-transparent text-gray-600 hover:bg-white/60 hover:text-amber-700"
+            }`}
+          >
+            {subTab === 0 && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-3 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/45 to-transparent"
+              />
+            )}
+            <span className="relative">Design</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setSubTab(1)}
-          className={`flex-1 py-2 px-4 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-            subTab === 1
-              ? "bg-amber-500 text-white shadow-sm shadow-amber-500/30"
-              : "text-gray-500 hover:text-gray-900 hover:bg-gray-200/60"
-          }`}
-        >
-          3D Export
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => setSubTab(1)}
+            className={`group relative flex-1 cursor-pointer overflow-hidden rounded-xl py-2 px-4 text-xs font-bold uppercase tracking-wider transition-all duration-300 select-none active:scale-[0.98] ${
+              subTab === 1
+                ? "border border-white/50 bg-linear-to-b from-amber-300/90 to-amber-500/90 text-white shadow-[0_6px_16px_rgba(245,158,11,0.4),inset_0_1px_0_rgba(255,255,255,0.7)]"
+                : "border border-transparent text-gray-600 hover:bg-white/60 hover:text-amber-700"
+            }`}
+          >
+            {subTab === 1 && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-3 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/45 to-transparent"
+              />
+            )}
+            <span className="relative">3D Export</span>
+          </button>
+        </div>
 
-      <div className="space-y-6 pt-2">
-        <DsProcessing
-          onDataChange={(data) => {
-            setProcessing((prev: any) => ({ ...prev, ...data }));
-            isDirtyRef.current.processing = true;
-          }}
-        />
-        <Material
-          onDataChange={(data) => {
-            setMaterials(data);
-            isDirtyRef.current.material = true;
-          }}
-        />
-        <GemStone
-          initialData={Gemstones}
-          onDataChange={(updatedList) => {
-            setGemstones(updatedList);
-            isDirtyRef.current.gemstone = true;
-          }}
-        />
-        <div className="text-gray-700">
-          <GemCenterform
-            data={GemCenter}
-            readOnly={subTab === 1}
+        {/* CONTENT */}
+        <div className="space-y-6 pt-1">
+          <DsProcessing
             onDataChange={(data) => {
-              setGemCenter(data);
-              isDirtyRef.current.gemCenter = true;
+              setProcessing((prev: any) => ({ ...prev, ...data }));
+              isDirtyRef.current.processing = true;
             }}
           />
-        </div>
-        <PictureFrame
-          parentCategory={parentCategory}
-          activeParentTab={parentCategory}
-          activeTab={subTab === 0 ? "DESIGN" : "3D EXPORT"}
-          productOriginalImages={productOriginalImages}
-          productProcessImages={activeLeftImages}
-          designImages={designProcessImages}
-          productImagePreviews={productImagePreviews}
-          selectedPreviewImage={selectedPreviewImage}
-          setSelectedPreviewImage={setSelectedPreviewImage}
-          setSelectedFiles={setSelectedFiles}
-          setProductImagePreviews={setProductImagePreviews}
-          onRemoveExistingImage={handleRemoveExistingImage}
-          onUploadSuccess={handleUploadSuccess}
-          onDesignUploadSuccess={handleDesignUploadSuccess}
-        />
+          <Material
+            onDataChange={(data) => {
+              setMaterials(data);
+              isDirtyRef.current.material = true;
+            }}
+          />
+          <GemStone
+            initialData={Gemstones}
+            onDataChange={(updatedList) => {
+              setGemstones(updatedList);
+              isDirtyRef.current.gemstone = true;
+            }}
+          />
+          <div className="text-gray-700">
+            <GemCenterform
+              data={GemCenter}
+              readOnly={subTab === 1}
+              onDataChange={(data) => {
+                setGemCenter(data);
+                isDirtyRef.current.gemCenter = true;
+              }}
+            />
+          </div>
+          <PictureFrame
+            parentCategory={parentCategory}
+            activeParentTab={parentCategory}
+            activeTab={subTab === 0 ? "DESIGN" : "3D EXPORT"}
+            productOriginalImages={productOriginalImages}
+            productProcessImages={activeLeftImages}
+            designImages={designProcessImages}
+            productImagePreviews={productImagePreviews}
+            selectedPreviewImage={selectedPreviewImage}
+            setSelectedPreviewImage={setSelectedPreviewImage}
+            setSelectedFiles={setSelectedFiles}
+            setProductImagePreviews={setProductImagePreviews}
+            onRemoveExistingImage={handleRemoveExistingImage}
+            onUploadSuccess={handleUploadSuccess}
+            onDesignUploadSuccess={handleDesignUploadSuccess}
+          />
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
-          {subTab === 0 ? (
-            <button
-              type="button"
-              onClick={handleSaveDesign}
-              disabled={isSaving}
-              className={`px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-sm shadow-amber-500/30 transition-all cursor-pointer ${
-                isSaving ? "opacity-50 cursor-not-allowed" : ""
-              }`}
-            >
-              {isSaving ? "Saving..." : "Save Design"}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleSave3DExport}
-              disabled={isSaving}
-              className={`px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-sm shadow-amber-500/30 transition-all cursor-pointer ${
-                isSaving ? "opacity-50 cursor-not-allowed" : ""
-              }`}
-            >
-              {isSaving ? "Saving..." : "Save 3D Export"}
-            </button>
-          )}
+          {/* FOOTER ACTION */}
+          <div className="flex items-center justify-end gap-3 border-t border-white/60 pt-5">
+            {subTab === 0 ? (
+              <button
+                type="button"
+                onClick={handleSaveDesign}
+                disabled={isSaving}
+                className={GLASS_AMBER_BTN}
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-3 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/50 to-transparent"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-linear-to-r from-transparent via-white/60 to-transparent opacity-0 transition-all duration-700 ease-out group-hover:left-[130%] group-hover:opacity-100"
+                />
+                {isSaving ? (
+                  <>
+                    <span className="relative h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span className="relative">Saving...</span>
+                  </>
+                ) : (
+                  <span className="relative">Save Design</span>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSave3DExport}
+                disabled={isSaving}
+                className={GLASS_AMBER_BTN}
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-3 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/50 to-transparent"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-linear-to-r from-transparent via-white/60 to-transparent opacity-0 transition-all duration-700 ease-out group-hover:left-[130%] group-hover:opacity-100"
+                />
+                {isSaving ? (
+                  <>
+                    <span className="relative h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span className="relative">Saving...</span>
+                  </>
+                ) : (
+                  <span className="relative">Save 3D Export</span>
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

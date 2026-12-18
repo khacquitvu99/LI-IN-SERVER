@@ -2,27 +2,29 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-
 import {
-  sanitizeNumericInput,
-  preventNonNumericKeys,
-} from "@/service/numberHook";
+  GlassPanel,
+  GlassCell,
+  GlassInput,
+  GlassNumberInput,
+  getMinDateTimeLocal,
+} from "@/components/ui/glass";
 
 interface CastingProps {
   data: any;
   onChange: React.Dispatch<React.SetStateAction<any>>;
 }
 
-const getMinDateTimeLocal = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  const hours = String(now.getHours()).padStart(2, "0");
-  const minutes = String(now.getMinutes()).padStart(2, "0");
-
-  return `${year}-${month}-${day}T${hours}:${minutes}`;
-};
+// Tên key `losstWeight` (có chữ t) khớp với API /api/casting, không đổi
+const emptyCasting = (productId: string) => ({
+  productId,
+  employName: "",
+  time: "",
+  receivedWeight: 0,
+  finishWeight: 0,
+  losstWeight: 0,
+  castingIMG: "", // xóa ảnh của sản phẩm trước
+});
 
 export default function Casting({ data, onChange }: CastingProps) {
   const searchParams = useSearchParams();
@@ -31,24 +33,25 @@ export default function Casting({ data, onChange }: CastingProps) {
 
   const [loading, setLoading] = useState(false);
 
-  // ==================== TỰ ĐỘNG LOAD DỮ LIỆU HOẶC RESET KHI ĐỔI PRODUCT ====================
+  // Tự động load dữ liệu hoặc reset khi đổi sản phẩm
   useEffect(() => {
     if (!productId) return;
+
+    let cancelled = false; // bỏ qua kết quả của request cũ khi đổi sản phẩm
 
     async function fetchCastingData() {
       try {
         setLoading(true);
         const res = await fetch(`/api/casting?productId=${productId}`);
         const result = await res.json();
+        if (cancelled) return;
 
         const listData = Array.isArray(result) ? result : result.casting || [];
 
         if (listData.length > 0) {
-          const item = listData[0]; // Lấy bản ghi đầu tiên của sản phẩm
-
-          // Cập nhật state với dữ liệu tìm thấy từ SQL
+          const item = listData[0];
           onChange({
-            productId: productId,
+            productId,
             employName: item.employName || "",
             time: item.time
               ? new Date(item.time).toISOString().slice(0, 16)
@@ -62,146 +65,104 @@ export default function Casting({ data, onChange }: CastingProps) {
             castingIMG: item.castingIMG || "",
           });
         } else {
-          // 🔥 NẾU SẢN PHẨM KHÔNG CÓ DỮ LIỆU (RỖNG) -> RESET SẠCH VỀ MẶC ĐỊNH
-          onChange({
-            productId: productId,
-            employName: "",
-            time: "",
-            receivedWeight: 0,
-            finishWeight: 0,
-            losstWeight: 0,
-            castingIMG: "", // Xóa sạch ảnh cũ của sản phẩm trước
-          });
+          onChange(emptyCasting(productId as string));
         }
       } catch (error) {
+        if (cancelled) return;
         console.error("Error fetching casting data:", error);
-        // Khi lỗi kết nối, cũng đồng thời reset form về trắng
-        onChange({
-          productId: productId,
-          employName: "",
-          time: "",
-          receivedWeight: 0,
-          finishWeight: 0,
-          losstWeight: 0,
-          castingIMG: "",
-        });
+        onChange(emptyCasting(productId as string));
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     fetchCastingData();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId]);
-  //==================================//
+
   const handleInputChange = (field: string, value: any) => {
-    onChange((prev: any) => ({
-      ...prev,
-      productId: productId || prev.productId,
-      [field]: value,
-    }));
+    onChange((prev: any) => {
+      const next = {
+        ...prev,
+        productId: productId || prev.productId,
+        [field]: value,
+      };
+      // Loss = Received - Finished. Trước đây ô này chỉ hiển thị mà không ghi
+      // vào state nên losstWeight luôn được lưu là 0.
+      if (field === "receivedWeight" || field === "finishWeight") {
+        const loss =
+          (Number(next.receivedWeight) || 0) - (Number(next.finishWeight) || 0);
+        next.losstWeight = Number(loss.toFixed(3));
+      }
+      return next;
+    });
   };
 
+  const loss = Number(
+    (
+      (Number(data.receivedWeight) || 0) - (Number(data.finishWeight) || 0)
+    ).toFixed(3),
+  );
+
   return (
-    <div className="space-y-3 shadow-lg rounded-2xl p-5">
-      <div className="overflow-x-auto rounded-lg border border-gray-200">
-        <table className="w-full text-sm text-left text-gray-600">
-          <thead className="text-xs text-gray-700 uppercase bg-amber-50 border-b border-gray-200">
-            <tr>
-              <th className="px-3 py-2.5">Employee Name</th>
-              <th className="px-3 py-2.5">Time</th>
-              <th className="px-3 py-2.5">Received Weight (gr)</th>
-              <th className="px-3 py-2.5">Finished Weight (gr)</th>
-              <th className="px-3 py-2.5 text-red-800">Loss Weight (gr)</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            <tr className="hover:bg-amber-50/20">
-              {/* NAME */}
-              <td className="px-2 py-2 w-2/6">
-                <input
-                  type="text"
-                  value={data.employName || ""}
-                  onChange={(e) =>
-                    handleInputChange("employName", e.target.value)
-                  }
-                  placeholder="Enter name..."
-                  className="w-full px-2 py-1 text-sm bg-white border-r-2 rounded-sm border-gray-300 focus:ring-1 focus:ring-amber-400 focus:outline-none"
-                />
-              </td>
-              {/* TIME */}
-              <td className="px-2 py-2 ">
-                <input
-                  type="datetime-local"
-                  min={getMinDateTimeLocal()}
-                  value={data.time || ""}
-                  onChange={(e) => handleInputChange("time", e.target.value)}
-                  className="w-full px-2 py-1 text-sm bg-white border-r-2 rounded-sm border-gray-300 focus:ring-1 focus:ring-amber-400 focus:outline-none"
-                />
-              </td>
-              {/* RECEIVED WEIGHT */}
-              <td className="px-2 py-2">
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  onKeyDown={preventNonNumericKeys}
-                  value={data.receivedWeight ?? 0}
-                  onChange={(e) => {
-                    const sanitized = sanitizeNumericInput(e.target.value, {
-                      allowDecimal: true,
-                      allowEmpty: true,
-                    });
-                    handleInputChange(
-                      "receivedWeight",
-                      sanitized === "" ? 0 : Number(sanitized),
-                    );
-                  }}
-                  placeholder="0.0"
-                  className="w-full px-2 py-1 text-sm bg-white border-r-2 rounded-sm border-gray-300 focus:ring-1 focus:ring-amber-400 focus:outline-none font-mono text-right"
-                />
-              </td>
+    <GlassPanel loading={loading} className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <GlassCell label="Employee Name" htmlFor="casting-name" loading={loading}>
+          <GlassInput
+            id="casting-name"
+            type="text"
+            value={data.employName || ""}
+            onChange={(e) => handleInputChange("employName", e.target.value)}
+            placeholder="Enter name..."
+            loading={loading}
+          />
+        </GlassCell>
 
-              {/* FINISHED WEIGHT */}
-              <td className="px-2 py-2">
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  onKeyDown={preventNonNumericKeys}
-                  value={data.finishWeight ?? 0}
-                  onChange={(e) => {
-                    const sanitized = sanitizeNumericInput(e.target.value, {
-                      allowDecimal: true,
-                      allowEmpty: true,
-                    });
-                    handleInputChange(
-                      "finishWeight",
-                      sanitized === "" ? 0 : Number(sanitized),
-                    );
-                  }}
-                  placeholder="0.0"
-                  className="w-full px-2 py-1 text-sm bg-white border-r-2 rounded-sm border-gray-300 focus:ring-1 focus:ring-amber-400 focus:outline-none font-mono text-right"
-                />
-              </td>
-
-              {/* LOSS WEIGHT */}
-              <td className="px-2 py-2">
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={(() => {
-                    const received = Number(data.receivedWeight) || 0;
-                    const finished = Number(data.finishWeight) || 0;
-                    const loss = received - finished;
-                    return Number(loss.toFixed(3));
-                  })()}
-                  readOnly
-                  placeholder="0.0"
-                  className="w-full px-2 py-1.5 text-sm bg-gray-50 focus:outline-none text-red-600 font-medium font-mono text-right cursor-not-allowed"
-                />
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <GlassCell label="Time" htmlFor="casting-time">
+          <GlassInput
+            id="casting-time"
+            type="datetime-local"
+            mono
+            min={getMinDateTimeLocal()}
+            value={data.time || ""}
+            onChange={(e) => handleInputChange("time", e.target.value)}
+            loading={loading}
+          />
+        </GlassCell>
       </div>
-    </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <GlassCell label="Received Weight (gr)" htmlFor="casting-received">
+          <GlassNumberInput
+            id="casting-received"
+            value={data.receivedWeight}
+            onValueChange={(n) => handleInputChange("receivedWeight", n)}
+            loading={loading}
+          />
+        </GlassCell>
+
+        <GlassCell label="Finished Weight (gr)" htmlFor="casting-finished">
+          <GlassNumberInput
+            id="casting-finished"
+            value={data.finishWeight}
+            onValueChange={(n) => handleInputChange("finishWeight", n)}
+            loading={loading}
+          />
+        </GlassCell>
+
+        <GlassCell label="Loss Weight (gr)" htmlFor="casting-loss" tone="danger">
+          <GlassNumberInput
+            id="casting-loss"
+            tone="danger"
+            readOnly
+            value={loss}
+            loading={loading}
+          />
+        </GlassCell>
+      </div>
+    </GlassPanel>
   );
 }

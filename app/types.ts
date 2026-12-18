@@ -295,7 +295,6 @@ export interface ProductEditForm {
   dateFinished: string;
   feedback: string;
   images: string[];
-  productStatus: string;
 }
 
 export interface PendingFileItem {
@@ -310,4 +309,12 @@ export interface EditProductModalProps {
   onClose: () => void;
   onUpdated?: (updatedProduct?: Record<string, unknown>) => void;
 }
-////////////modal edit product////////////
+
+export interface RenderFrameProps {
+  productId?: string | number | null;
+  src?: string | null;
+  alt?: string;
+  size?: number;
+  fileName?: string;
+  className?: string;
+}

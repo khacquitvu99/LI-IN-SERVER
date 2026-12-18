@@ -1,9 +1,19 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Trash2, Upload, X } from "lucide-react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Trash2, Upload, X } from "lucide-react";
+import GlassSelect from "@/components/glass-select";
+import {
+  GlassModal,
+  GlassCell,
+  GlassInput,
+  GlassTextarea,
+  GlassButton,
+  GlassSpinner,
+  GLASS_INSET,
+  cx,
+} from "@/components/ui/glass";
 import { CUSTOMER_CODE, DropdownOption } from "@/components/attribute";
-import StatusWorklog from "@/Utilities/updateStatus";
 import {
   ProductEditForm,
   PendingFileItem,
@@ -19,7 +29,6 @@ const EMPTY_FORM: ProductEditForm = {
   dateFinished: "",
   feedback: "",
   images: [],
-  productStatus: "0",
 };
 
 function toDateInput(val: unknown): string {
@@ -99,7 +108,6 @@ function buildPreviewUrl(raw?: string | null): string {
 }
 
 function mapRawToForm(raw: Record<string, unknown>): ProductEditForm {
-  const statusVal = raw.ProductStatus ?? raw.productStatus ?? raw.status;
   return {
     orderID: String(raw.OrderID ?? raw.orderID ?? raw.orderId ?? "").trim(),
     productCode: String(raw.ProductCode ?? raw.productCode ?? "").trim(),
@@ -109,10 +117,6 @@ function mapRawToForm(raw: Record<string, unknown>): ProductEditForm {
     dateFinished: toDateInput(raw.DateFinished ?? raw.dateFinished),
     feedback: String(raw.Feedback ?? raw.feedback ?? "").trim(),
     images: parseImageList(extractRawImages(raw)),
-    productStatus:
-      statusVal !== undefined && statusVal !== null && String(statusVal) !== ""
-        ? String(statusVal)
-        : "0",
   };
 }
 
@@ -129,6 +133,7 @@ export default function EditProductModal({
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>("");
+  const uid = useId();
 
   useEffect(() => {
     if (!isOpen || !productId) return;
@@ -176,11 +181,20 @@ export default function EditProductModal({
     };
   }, [isOpen, productId, initialData]);
 
+  // Chỉ thu hồi blob URL khi modal bị huỷ. Bản cũ để [pendingFiles] làm dependency
+  // nên mỗi lần thêm ảnh, cleanup lại thu hồi URL của các ảnh đã chọn trước đó
+  // và preview của chúng bị vỡ.
+  const pendingRef = useRef<PendingFileItem[]>([]);
+  useEffect(() => {
+    pendingRef.current = pendingFiles;
+  }, [pendingFiles]);
   useEffect(() => {
     return () => {
-      pendingFiles.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+      pendingRef.current.forEach((item) =>
+        URL.revokeObjectURL(item.previewUrl),
+      );
     };
-  }, [pendingFiles]);
+  }, []);
 
   const customerOptions = useMemo<DropdownOption[]>(() => {
     const activeList = CUSTOMER_CODE.filter((opt) => opt.isActive !== false);
@@ -205,6 +219,19 @@ export default function EditProductModal({
 
     return activeList;
   }, [form.customerCode]);
+
+  const selectOptions = useMemo<DropdownOption[]>(
+    () => [
+      {
+        id: "none",
+        value: "",
+        label: "-- Select CustomerCode --",
+        isActive: true,
+      },
+      ...customerOptions,
+    ],
+    [customerOptions],
+  );
 
   if (!isOpen || !productId) return null;
 
@@ -322,7 +349,6 @@ export default function EditProductModal({
         DateFinished: form.dateFinished || null,
         Feedback: form.feedback.trim(),
         Image: finalImages.join(","),
-        ProductStatus: Number(form.productStatus) || 0,
       };
 
       const res = await fetch("/api/product", {
@@ -351,289 +377,244 @@ export default function EditProductModal({
   const totalImageCount = form.images.length + pendingFiles.length;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-xl border border-amber-200 w-full max-w-xl p-4 sm:p-6 shadow-xl my-auto max-h-[92vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-gray-200 mb-4">
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-amber-950">
-              Update Product{" "}
-              <span className="text-amber-600">
-                {form.productName || `#${productId}`}
-              </span>
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="p-1.5 text-gray-500 hover:text-gray-800 rounded-lg cursor-pointer"
+    <GlassModal
+      open={isOpen}
+      onClose={onClose}
+      busy={saving}
+      title={
+        <>
+          Update Product{" "}
+          <span className="text-amber-600">
+            {form.productName || `#${productId}`}
+          </span>
+        </>
+      }
+      footer={
+        <>
+          <GlassButton onClick={onClose} disabled={saving}>
+            Cancel
+          </GlassButton>
+          <GlassButton
+            variant="primary"
+            type="submit"
+            form={`${uid}-form`}
+            disabled={saving || loadingDetail}
           >
-            <X className="w-5 h-5" />
-          </button>
+            {saving && <GlassSpinner className="text-white" />}
+            {saving ? "Updating..." : "Update"}
+          </GlassButton>
+        </>
+      }
+    >
+      {loadingDetail && (
+        <div
+          role="status"
+          className={cx(
+            GLASS_INSET,
+            "mb-3 flex items-center gap-2 px-3 py-2 text-xs font-semibold text-amber-800",
+          )}
+        >
+          <GlassSpinner />
+          Loading data information #{productId}...
+        </div>
+      )}
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="mb-3 rounded-2xl border border-red-200/80 bg-red-50/70 px-3 py-2 text-xs font-semibold text-red-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] sm:text-sm"
+        >
+          {errorMsg}
+        </div>
+      )}
+
+      <form
+        id={`${uid}-form`}
+        onSubmit={handleSubmit}
+        className="space-y-3 sm:space-y-4"
+      >
+        {/* ProductCode & CustomerCode */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <GlassCell label="ProductCode" htmlFor={`${uid}-code`}>
+            <GlassInput
+              id={`${uid}-code`}
+              type="text"
+              value={form.productCode}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, productCode: e.target.value }))
+              }
+            />
+          </GlassCell>
+
+          <GlassCell label="CustomerCode">
+            <GlassSelect
+              options={selectOptions}
+              value={form.customerCode}
+              ariaLabel="CustomerCode"
+              onChange={(next) =>
+                setForm((prev) => ({ ...prev, customerCode: next }))
+              }
+            />
+          </GlassCell>
         </div>
 
-        {loadingDetail && (
-          <div className="mb-3 px-3 py-2 rounded-lg bg-amber-50 text-amber-800 text-xs">
-            Loading data information #{productId}...
-          </div>
-        )}
+        {/* ProductName */}
+        <GlassCell label="ProductName *" htmlFor={`${uid}-name`}>
+          <GlassInput
+            id={`${uid}-name`}
+            type="text"
+            required
+            value={form.productName}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, productName: e.target.value }))
+            }
+          />
+        </GlassCell>
 
-        {errorMsg && (
-          <div className="mb-3 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm">
-            {errorMsg}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
-          {/* ProductCode & CustomerCode */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
-                ProductCode
-              </label>
-              <input
-                type="text"
-                value={form.productCode}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, productCode: e.target.value }))
-                }
-                className="w-full px-3 py-1.5 sm:py-2 border border-gray-300 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
-                CustomerCode
-              </label>
-              <div className="relative">
-                <select
-                  value={form.customerCode}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      customerCode: e.target.value,
-                    }))
-                  }
-                  className="w-full appearance-none px-3 py-1.5 sm:py-2 pr-9 border border-gray-300 bg-white rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"
-                >
-                  <option value="">-- Select CustomerCode --</option>
-                  {customerOptions.map((item) => (
-                    <option key={item.id} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-gray-500 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-              </div>
-            </div>
-          </div>
-
-          {/* ProductName & ProductStatus */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
-                ProductName *
-              </label>
-              <input
-                type="text"
-                required
-                value={form.productName}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, productName: e.target.value }))
-                }
-                className="w-full px-3 py-1.5 sm:py-2 border border-gray-300 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
-                ProductStatus
-              </label>
-              <input
-                type="number"
-                value={form.productStatus}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    productStatus: e.target.value,
-                  }))
-                }
-                className="w-full px-3 py-1.5 sm:py-2 border border-gray-300 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-              />
-            </div>
-          </div>
-
-          {/* Dates */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
-                DateCreate
-              </label>
-              <input
-                type="date"
-                value={form.dateCreate}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, dateCreate: e.target.value }))
-                }
-                className="w-full px-3 py-1.5 sm:py-2 border border-gray-300 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
-                DateFinished
-              </label>
-              <input
-                type="date"
-                value={form.dateFinished}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, dateFinished: e.target.value }))
-                }
-                className="w-full px-3 py-1.5 sm:py-2 border border-gray-300 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-              />
-            </div>
-          </div>
-
-          {/* Feedback */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">
-              Feedback
-            </label>
-            <textarea
-              rows={2}
-              value={form.feedback}
+        {/* Dates */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <GlassCell label="DateCreate" htmlFor={`${uid}-created`}>
+            <GlassInput
+              id={`${uid}-created`}
+              type="date"
+              value={form.dateCreate}
               onChange={(e) =>
-                setForm((prev) => ({ ...prev, feedback: e.target.value }))
+                setForm((prev) => ({ ...prev, dateCreate: e.target.value }))
               }
-              className="w-full px-3 py-1.5 sm:py-2 border border-gray-300 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
             />
+          </GlassCell>
+
+          <GlassCell label="DateFinished" htmlFor={`${uid}-finished`}>
+            <GlassInput
+              id={`${uid}-finished`}
+              type="date"
+              value={form.dateFinished}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, dateFinished: e.target.value }))
+              }
+            />
+          </GlassCell>
+        </div>
+
+        {/* Feedback */}
+        <GlassCell label="Feedback" htmlFor={`${uid}-feedback`}>
+          <GlassTextarea
+            id={`${uid}-feedback`}
+            rows={2}
+            value={form.feedback}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, feedback: e.target.value }))
+            }
+          />
+        </GlassCell>
+
+        {/* Chọn nhiều ảnh + Preview */}
+        <div className={cx(GLASS_INSET, "space-y-2.5 p-3")}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 sm:text-xs">
+              Product Images ({totalImageCount})
+            </span>
+            <div className="flex items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/70 bg-white/60 px-2.5 py-1 text-xs font-bold text-amber-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all duration-300 focus-within:ring-4 focus-within:ring-amber-300/40 hover:border-amber-200 hover:bg-white/80">
+                <Upload className="h-3.5 w-3.5" />
+                <span>Choose Images</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleFilesChange}
+                  className="sr-only"
+                />
+              </label>
+
+              {totalImageCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearAllImages}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-red-200/70 bg-red-50/60 px-2.5 py-1 text-xs font-bold text-red-700 transition-all duration-300 hover:bg-red-100/70 focus:outline-none focus-visible:ring-4 focus-visible:ring-red-300/40"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Clear All</span>
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Chọn nhiều ảnh + Preview */}
-          <div className="p-3 rounded-lg border border-gray-200 bg-gray-50/70 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <label className="block text-xs font-semibold text-gray-700">
-                Product Images ({totalImageCount})
-              </label>
-              <div className="flex items-center gap-2">
-                <label className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-md text-xs font-medium cursor-pointer transition-colors">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Choose Images</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={handleFilesChange}
-                    className="hidden"
-                  />
-                </label>
+          {totalImageCount > 0 ? (
+            <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+              {form.images.map((imgPath, idx) => {
+                const previewSrc = buildPreviewUrl(imgPath);
+                const isBroken = Boolean(brokenImages[imgPath]);
 
-                {totalImageCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearAllImages}
-                    className="inline-flex items-center gap-1 px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-md text-xs font-medium cursor-pointer transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Clear All</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {totalImageCount > 0 ? (
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
-                {form.images.map((imgPath, idx) => {
-                  const previewSrc = buildPreviewUrl(imgPath);
-                  const isBroken = Boolean(brokenImages[imgPath]);
-
-                  return (
-                    <div
-                      key={`existing-${imgPath}-${idx}`}
-                      className="relative group aspect-square rounded-lg border border-gray-200 bg-white overflow-hidden flex items-center justify-center p-1"
-                    >
-                      {isBroken ? (
-                        <span className="text-[10px] text-center text-red-500 px-1 break-all">
-                          Lỗi ảnh: {imgPath}
-                        </span>
-                      ) : (
-                        <img
-                          src={previewSrc}
-                          alt={`Image ${idx + 1}`}
-                          onError={() =>
-                            setBrokenImages((prev) => ({
-                              ...prev,
-                              [imgPath]: true,
-                            }))
-                          }
-                          className="max-w-full max-h-full w-full h-full object-contain"
-                        />
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveExistingImage(idx)}
-                        title="Remove image"
-                        className="absolute top-1 right-1 p-1 rounded-full bg-black/65 hover:bg-red-600 text-white transition-colors cursor-pointer"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  );
-                })}
-
-                {pendingFiles.map((item) => (
+                return (
                   <div
-                    key={item.id}
-                    className="relative group aspect-square rounded-lg border border-amber-300 bg-white overflow-hidden flex items-center justify-center p-1"
+                    key={`existing-${imgPath}-${idx}`}
+                    className="relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl border border-white/70 bg-white/55 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]"
                   >
-                    <img
-                      src={item.previewUrl}
-                      alt={item.file.name}
-                      className="max-w-full max-h-full w-full h-full object-contain"
-                    />
-                    <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-amber-600 text-white text-[10px] font-medium">
-                      New
-                    </span>
+                    {isBroken ? (
+                      <span className="break-all px-1 text-center text-[10px] font-semibold text-red-500">
+                        Lỗi ảnh: {imgPath}
+                      </span>
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={previewSrc}
+                        alt={`Image ${idx + 1}`}
+                        onError={() =>
+                          setBrokenImages((prev) => ({
+                            ...prev,
+                            [imgPath]: true,
+                          }))
+                        }
+                        className="h-full w-full rounded-xl object-contain"
+                      />
+                    )}
                     <button
                       type="button"
-                      onClick={() => handleRemovePendingFile(item.id)}
-                      title="Remove selected image"
-                      className="absolute top-1 right-1 p-1 rounded-full bg-black/65 hover:bg-red-600 text-white transition-colors cursor-pointer"
+                      onClick={() => handleRemoveExistingImage(idx)}
+                      title="Remove image"
+                      aria-label={`Remove image ${idx + 1}`}
+                      className="absolute right-1 top-1 grid h-6 w-6 cursor-pointer place-items-center rounded-full bg-amber-950/60 text-white backdrop-blur-sm transition-colors hover:bg-red-600 focus:outline-none focus-visible:ring-4 focus-visible:ring-red-300/40"
                     >
-                      <X className="w-3 h-3" />
+                      <X className="h-3 w-3" />
                     </button>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="py-4 text-center text-xs italic text-gray-400">
-                No images selected
-              </div>
-            )}
-          </div>
+                );
+              })}
 
-          {/* Actions */}
-          <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-gray-100">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={saving}
-              className="px-4 py-1.5 sm:py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs sm:text-sm font-medium cursor-pointer"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="submit"
-              disabled={saving || loadingDetail}
-              className="px-4 py-1.5 sm:py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50"
-            >
-              {saving ? "Updating..." : "Update"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+              {pendingFiles.map((item) => (
+                <div
+                  key={item.id}
+                  className="relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl border border-amber-300/80 bg-white/55 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.previewUrl}
+                    alt={item.file.name}
+                    className="h-full w-full rounded-xl object-contain"
+                  />
+                  <span className="absolute bottom-1 left-1 rounded-lg border border-white/50 bg-linear-to-b from-amber-300 to-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-[0_2px_8px_rgba(245,158,11,0.4)]">
+                    New
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemovePendingFile(item.id)}
+                    title="Remove selected image"
+                    aria-label={`Remove ${item.file.name}`}
+                    className="absolute right-1 top-1 grid h-6 w-6 cursor-pointer place-items-center rounded-full bg-amber-950/60 text-white backdrop-blur-sm transition-colors hover:bg-red-600 focus:outline-none focus-visible:ring-4 focus-visible:ring-red-300/40"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="py-4 text-center text-xs font-semibold italic text-amber-700/45">
+              No images selected
+            </div>
+          )}
+        </div>
+      </form>
+    </GlassModal>
   );
 }

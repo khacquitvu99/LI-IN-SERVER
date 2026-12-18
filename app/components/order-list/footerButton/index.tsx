@@ -5,6 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import ExportModal from "@/CountingComponent/formexport";
 import { Download, TriangleAlert } from "lucide-react";
 import EditProductModal from "@/components/order-list/editProductModal";
+import {
+  GlassButton,
+  GlassIconTile,
+  GlassModal,
+  GlassSpinner,
+} from "@/components/ui/glass";
 
 interface FooterProps {
   onSave?: () => void;
@@ -102,9 +108,7 @@ export default function Footer({
     try {
       const response = await fetch(
         `/api/product?productID=${encodeURIComponent(String(selectedProductId))}`,
-        {
-          method: "DELETE",
-        },
+        { method: "DELETE" },
       );
       const result = await parseJsonSafely(response);
 
@@ -130,26 +134,23 @@ export default function Footer({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5 pt-3 border-t border-gray-100 mx-auto">
-        {/* Save */}
-        <button
-          type="button"
+      <div className="mx-auto grid w-full grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
+        <GlassButton
+          variant="primary"
+          className="w-full justify-center whitespace-nowrap px-3 py-2 text-xs"
           onClick={() => {
-            console.log("🟢 Nút Save trong Footer đã được click!");
             if (onSave) {
               onSave();
             } else {
               console.warn("⚠️ Cảnh báo: onSave đang bị undefined!");
             }
           }}
-          className="h-9 sm:h-10 px-3.5 sm:px-5 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center whitespace-nowrap shrink-0"
         >
           Save
-        </button>
+        </GlassButton>
 
-        {/* Edit */}
-        <button
-          type="button"
+        <GlassButton
+          className="w-full justify-center whitespace-nowrap px-3 py-2 text-xs"
           onClick={() => {
             if (!productId) {
               alert("Product ID not found for editing!");
@@ -157,30 +158,26 @@ export default function Footer({
             }
             setIsEditOpen(true);
           }}
-          className="h-9 sm:h-10 px-3.5 sm:px-5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
         >
-          <span>Edit</span>
-        </button>
+          Edit
+        </GlassButton>
 
-        {/* Delete Order */}
-        <button
-          type="button"
+        <GlassButton
+          variant="danger"
+          className="w-full justify-center whitespace-nowrap px-3 py-2 text-xs"
           onClick={handleOpenDeleteModal}
           disabled={isDeleting}
-          className="h-9 sm:h-10 px-3.5 sm:px-5 bg-amber-800 hover:bg-amber-900 active:bg-amber-950 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-2xs transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center whitespace-nowrap shrink-0"
         >
           {isDeleting ? "Deleting..." : "Delete Order"}
-        </button>
+        </GlassButton>
 
-        {/* Export */}
-        <button
-          type="button"
+        <GlassButton
+          className="w-full justify-center whitespace-nowrap px-3 py-2 text-xs"
           onClick={() => setIsExportOpen(true)}
-          className="h-9 sm:h-10 px-3.5 sm:px-5 bg-gray-800 hover:bg-gray-700 active:bg-black text-white text-xs sm:text-sm font-semibold rounded-lg shadow-2xs transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+          <Download className="h-3.5 w-3.5 shrink-0" />
           <span>Export</span>
-        </button>
+        </GlassButton>
       </div>
 
       {/* MODAL SỬA SẢN PHẨM */}
@@ -203,45 +200,46 @@ export default function Footer({
       />
 
       {/* MODAL XÁC NHẬN XÓA */}
-      {isDeleteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm transition-opacity animate-fadeIn">
-          <div className="w-full max-w-md p-6 bg-white rounded-2xl shadow-2xl border border-amber-100 transform transition-all scale-100">
-            <div className="flex items-center justify-center w-12 h-12 mx-auto mb-4 bg-amber-100 rounded-full text-amber-600">
-              <TriangleAlert className="w-6 h-6" />
-            </div>
-
-            <h3 className="text-xl font-bold text-center text-gray-800 mb-2">
-              Confirm Deletion
-            </h3>
-            <p className="text-sm text-center text-gray-600 mb-6">
-              Are you sure you want to delete product:{" "}
-              <span className="font-bold text-amber-700">
-                {selectedProductName || "Sản phẩm"}
-              </span>{" "}
-              ?
-            </p>
-
-            <div className="flex items-center justify-end space-x-3">
-              <button
-                type="button"
-                onClick={() => setIsDeleteModalOpen(false)}
-                disabled={isDeleting}
-                className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                disabled={isDeleting}
-                className="px-5 py-2.5 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 active:bg-amber-800 rounded-xl shadow-md transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                {isDeleting ? "Deleting..." : "Yes, Delete"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <GlassModal
+        open={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        busy={isDeleting}
+        size="sm"
+        title="Confirm Deletion"
+        icon={
+          <GlassIconTile
+            active
+            className="h-9 w-9 rounded-xl"
+            icon={<TriangleAlert className="h-4 w-4" />}
+          />
+        }
+        footer={
+          <>
+            <GlassButton
+              onClick={() => setIsDeleteModalOpen(false)}
+              disabled={isDeleting}
+            >
+              Cancel
+            </GlassButton>
+            <GlassButton
+              variant="danger"
+              onClick={handleConfirmDelete}
+              disabled={isDeleting}
+            >
+              {isDeleting && <GlassSpinner className="text-red-600" />}
+              {isDeleting ? "Deleting..." : "Yes, Delete"}
+            </GlassButton>
+          </>
+        }
+      >
+        <p className="text-sm font-medium text-amber-950/80">
+          Are you sure you want to delete product:{" "}
+          <span className="font-extrabold text-amber-700">
+            {selectedProductName || "Sản phẩm"}
+          </span>{" "}
+          ?
+        </p>
+      </GlassModal>
     </>
   );
 }

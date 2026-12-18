@@ -6,6 +6,7 @@ import {
   useEffect,
   useImperativeHandle,
   forwardRef,
+  useRef,
 } from "react";
 import { DollarSign, Calculator } from "lucide-react";
 import { useDesignStore } from "@/store/zustandStore";
@@ -45,6 +46,16 @@ const INITIAL_COSTS: CostData = {
   price: 0,
 };
 
+/* ---- Các lớp dùng chung cho hiệu ứng Liquid Glass (đồng bộ Sidebar) ---- */
+const GLASS_EDGE =
+  "shadow-[0_8px_32px_rgba(120,80,0,0.12),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1px_0_rgba(255,255,255,0.25)]";
+
+const GLASS_PANEL =
+  "rounded-2xl border border-white/60 bg-white/45 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_4px_16px_rgba(120,80,0,0.06)]";
+
+const GLASS_INPUT =
+  "w-full rounded-xl border border-white/70 bg-white/60 px-3 py-1.5 text-right font-mono text-xs sm:text-sm font-semibold text-gray-900 backdrop-blur-sm shadow-[inset_0_1px_2px_rgba(120,80,0,0.06),0_1px_0_rgba(255,255,255,0.85)] transition-all duration-200 focus:bg-white/90 focus:ring-2 focus:ring-amber-400/50 focus:border-amber-400/70 focus:outline-none placeholder:text-gray-400";
+
 function sanitizeNumber(val: unknown, fallback = 0): number {
   if (typeof val === "number") {
     return Number.isFinite(val) && val >= 0 ? val : fallback;
@@ -64,6 +75,12 @@ function roundDecimal(val: number, decimals = 4): number {
   return Math.round(val * factor) / factor;
 }
 
+function blockExponentKeys(e: React.KeyboardEvent<HTMLInputElement>) {
+  if (e.key === "-" || e.key === "+" || e.key === "e" || e.key === "E") {
+    e.preventDefault();
+  }
+}
+
 interface ProductionCostFormProps {
   productId: number | null;
 }
@@ -78,6 +95,7 @@ const ProductionCostForm = forwardRef<
 >(({ productId }, ref) => {
   const [costs, setCosts] = useState<CostData>(INITIAL_COSTS);
   const [loading, setLoading] = useState<boolean>(false);
+  const savingRef = useRef<boolean>(false);
 
   const { selectedProduct } = useDesignStore();
   const sideStones = selectedProduct?.sideStones || [];
@@ -182,147 +200,181 @@ const ProductionCostForm = forwardRef<
         alert("Please select a product first!");
         return;
       }
+      if (savingRef.current) return;
 
-      const payload = {
-        productId: Number(productId),
-        productID: Number(productId),
-        design3D: sanitizeNumber(costs.design3d, 0),
-        printing3D: sanitizeNumber(costs.printing3d, 0),
-        casting: sanitizeNumber(costs.casting, 0),
-        sanding: sanitizeNumber(costs.sanding, 0),
-        settingGem: sanitizeNumber(costs.settinggem, 0),
-        polishing: sanitizeNumber(costs.polishing, 0),
-        plating: sanitizeNumber(costs.plating, 0),
-        cpsxChung: sanitizeNumber(costs.cpsxChung, 0),
-        cpsxSp: sanitizeNumber(costs.cpsxSp, 0),
-        price: grandTotalCost,
-      };
+      savingRef.current = true;
+      try {
+        const payload = {
+          productId: Number(productId),
+          productID: Number(productId),
+          design3D: sanitizeNumber(costs.design3d, 0),
+          printing3D: sanitizeNumber(costs.printing3d, 0),
+          casting: sanitizeNumber(costs.casting, 0),
+          sanding: sanitizeNumber(costs.sanding, 0),
+          settingGem: sanitizeNumber(costs.settinggem, 0),
+          polishing: sanitizeNumber(costs.polishing, 0),
+          plating: sanitizeNumber(costs.plating, 0),
+          cpsxChung: sanitizeNumber(costs.cpsxChung, 0),
+          cpsxSp: sanitizeNumber(costs.cpsxSp, 0),
+          price: grandTotalCost,
+        };
 
-      const res = await fetch("/api/productCost", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+        const res = await fetch("/api/productCost", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
 
-      const result = await res.json();
-      if (res.ok && result.success) {
-        setCosts((prev) => ({ ...prev, price: grandTotalCost }));
-        alert("Product cost saved successfully!");
-      } else {
-        alert(
-          `Failed to save: ${result.message || result.error || "Unknown error"}`,
-        );
+        const result = await res.json();
+        if (res.ok && result.success) {
+          setCosts((prev) => ({ ...prev, price: grandTotalCost }));
+          alert("Product cost saved successfully!");
+        } else {
+          alert(
+            `Failed to save: ${result.message || result.error || "Unknown error"}`,
+          );
+        }
+      } finally {
+        savingRef.current = false;
       }
     },
   }));
 
   if (loading) {
     return (
-      <div className="p-6 text-center text-gray-500 bg-white rounded-xl border border-gray-200">
-        Loading cost data...
+      <div
+        className={`flex items-center justify-center gap-2.5 rounded-3xl border border-white/60 bg-white/80 p-6 text-xs font-bold uppercase tracking-wider text-amber-800 backdrop-blur-2xl supports-backdrop-filter:bg-white/45 ${GLASS_EDGE}`}
+      >
+        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
+        <span>Loading cost data...</span>
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 space-y-6">
-      {/* HEADER */}
-      <div className="flex items-center gap-2.5 border-b border-amber-200/60 pb-3">
-        <div className="w-1.5 h-6 bg-amber-500 rounded-full" />
-        <h2 className="text-base font-bold text-gray-900 uppercase tracking-tight flex items-center gap-2">
-          <Calculator className="w-4 h-4 text-amber-600" />
-          Manufacturing costs
-        </h2>
-      </div>
+    <div
+      className={`relative overflow-hidden rounded-3xl border border-white/60 bg-white/85 p-4 backdrop-blur-2xl backdrop-saturate-150 supports-backdrop-filter:bg-white/40 sm:p-6 ${GLASS_EDGE} space-y-6`}
+    >
+      {/* Lớp ánh sáng khuếch tán phủ mặt kính */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-3xl bg-linear-to-br from-white/65 via-white/10 to-amber-200/20"
+      />
 
-      <div className="space-y-6">
-        {/* 1. BẢNG PROCESS COST */}
-        <div className="border border-gray-300 rounded-xl overflow-hidden shadow-2xs">
-          <div className="bg-amber-50/50 text-amber-950 font-bold text-center py-2 uppercase tracking-wider text-sm sm:text-base border-b border-gray-300">
-            Process Cost
+      <div className="relative space-y-6">
+        {/* HEADER */}
+        <div className="flex items-center gap-3 border-b border-white/60 pb-4">
+          <div className="grid h-9 w-9 place-items-center rounded-xl border border-white/50 bg-linear-to-b from-amber-300 to-amber-500 text-white shadow-[0_4px_14px_rgba(245,158,11,0.45),inset_0_1px_0_rgba(255,255,255,0.7)]">
+            <Calculator className="h-4.5 w-4.5" strokeWidth={2.25} />
           </div>
-          <table className="w-full border-collapse text-xs">
-            <tbody className="divide-y divide-gray-200">
-              {LABOR_FIELDS.map(({ key, label }) => (
-                <tr key={key}>
-                  <td className="w-1/3 p-2.5 font-semibold text-xs sm:text-sm text-gray-700 bg-slate-50/50 border-r border-gray-200">
-                    {label}
-                  </td>
-                  <td className="p-1.5">
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      name={key}
-                      onKeyDown={(e) => {
-                        if (e.key === "-" || e.key === "+" || e.key === "e") {
-                          e.preventDefault();
-                        }
-                      }}
-                      value={costs[key] || ""}
-                      onChange={handleChange}
-                      placeholder="0"
-                      className="w-full px-2.5 py-1.5 rounded-lg focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 outline-none text-right font-mono font-medium text-gray-900"
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div>
+            <h2 className="text-base font-bold uppercase tracking-tight text-gray-900">
+              Manufacturing costs
+            </h2>
+            <p className="text-[11px] font-semibold text-amber-700/90">
+              Process &amp; Overhead Breakdown
+            </p>
+          </div>
         </div>
 
-        {/* 2. BẢNG MANUFACTURING COSTS */}
-        <div className="border border-gray-300 rounded-xl overflow-hidden shadow-2xs">
-          <div className="bg-amber-50/50 text-amber-950 font-bold text-center py-2 text-sm sm:text-base uppercase tracking-wider border-b border-gray-300">
-            Manufacturing costs
+        <div className="space-y-6">
+          {/* 1. BẢNG PROCESS COST */}
+          <div className={`overflow-hidden ${GLASS_PANEL}`}>
+            <div className="border-b border-white/60 bg-amber-100/50 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-amber-950 sm:text-sm">
+              Process Cost
+            </div>
+            <table className="w-full border-collapse text-xs">
+              <tbody className="divide-y divide-white/50">
+                {LABOR_FIELDS.map(({ key, label }) => (
+                  <tr
+                    key={key}
+                    className="transition-colors duration-200 hover:bg-white/35"
+                  >
+                    <td className="w-1/3 border-r border-white/50 bg-white/25 px-3.5 py-2.5 text-xs font-semibold text-gray-700 sm:text-sm">
+                      {label}
+                    </td>
+                    <td className="p-2">
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        name={key}
+                        onKeyDown={blockExponentKeys}
+                        value={costs[key] || ""}
+                        onChange={handleChange}
+                        placeholder="0"
+                        className={GLASS_INPUT}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <table className="w-full border-collapse text-xs">
-            <tbody className="divide-y divide-gray-200">
-              {PRODUCTION_COST_FIELDS.map(({ key, label }) => (
-                <tr key={key}>
-                  <td className="w-1/3 p-2.5 font-semibold text-xs sm:text-sm text-gray-700 bg-slate-50/50 border-r border-gray-200">
-                    {label}
+
+          {/* 2. BẢNG MANUFACTURING COSTS */}
+          <div className={`overflow-hidden ${GLASS_PANEL}`}>
+            <div className="border-b border-white/60 bg-amber-100/50 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-amber-950 sm:text-sm">
+              Manufacturing costs
+            </div>
+            <table className="w-full border-collapse text-xs">
+              <tbody className="divide-y divide-white/50">
+                {PRODUCTION_COST_FIELDS.map(({ key, label }) => (
+                  <tr
+                    key={key}
+                    className="transition-colors duration-200 hover:bg-white/35"
+                  >
+                    <td className="w-1/3 border-r border-white/50 bg-white/25 px-3.5 py-2.5 text-xs font-semibold text-gray-700 sm:text-sm">
+                      {label}
+                    </td>
+                    <td className="p-2">
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        name={key}
+                        onKeyDown={blockExponentKeys}
+                        value={costs[key] || ""}
+                        onChange={handleChange}
+                        placeholder="0"
+                        className={GLASS_INPUT}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* 3. BẢNG TOTAL */}
+          <div className="relative overflow-hidden rounded-2xl border border-amber-300/80 bg-linear-to-r from-amber-200/55 via-amber-100/55 to-white/65 backdrop-blur-md shadow-[0_8px_24px_rgba(245,158,11,0.16),inset_0_1px_0_rgba(255,255,255,0.9)]">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-4 top-0 h-1/2 rounded-b-full bg-linear-to-b from-white/45 to-transparent"
+            />
+            <table className="relative w-full border-collapse text-xs">
+              <tbody>
+                <tr>
+                  <td className="w-1/3 border-r border-amber-300/60 bg-amber-300/35 px-4 py-3.5 align-middle font-extrabold uppercase tracking-wider text-amber-950">
+                    <div className="flex items-center gap-2">
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-white/60 bg-linear-to-b from-amber-300 to-amber-500 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
+                        <DollarSign className="h-3.5 w-3.5" strokeWidth={2.5} />
+                      </span>
+                      <div className="leading-tight">
+                        <span>Total</span>
+                        <span className="block text-[10px] font-semibold normal-case tracking-normal text-amber-900/75">
+                          Stones + Process
+                        </span>
+                      </div>
+                    </div>
                   </td>
-                  <td className="p-1.5">
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      name={key}
-                      onKeyDown={(e) => {
-                        if (e.key === "-" || e.key === "+" || e.key === "e") {
-                          e.preventDefault();
-                        }
-                      }}
-                      value={costs[key] || ""}
-                      onChange={handleChange}
-                      placeholder="0"
-                      className="w-full px-2.5 py-1.5 rounded-lg focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 outline-none text-right font-mono font-medium text-gray-900"
-                    />
+                  <td className="px-4 py-3.5 text-right align-middle font-mono text-base font-extrabold text-amber-800 sm:text-lg">
+                    {grandTotalCost.toLocaleString("vi-VN")}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* 3. BẢNG TOTAL */}
-        <div className="border-2 border-amber-500 rounded-xl overflow-hidden shadow-xs bg-amber-50/30">
-          <table className="w-full border-collapse text-xs">
-            <tbody>
-              <tr>
-                <td className="w-1/3 p-3 font-bold text-amber-950 uppercase border-r border-amber-300 bg-amber-100/60 align-middle">
-                  <div className="flex items-center gap-1">
-                    <DollarSign className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>Total</span>
-                  </div>
-                </td>
-                <td className="p-3 text-right font-mono font-bold text-base text-amber-700 align-middle">
-                  {grandTotalCost.toLocaleString("vi-VN")}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>

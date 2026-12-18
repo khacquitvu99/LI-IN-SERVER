@@ -2,22 +2,17 @@
 
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
+import {
+  GlassPanel,
+  GlassCell,
+  GlassInput,
+  getMinDateTimeLocal,
+} from "@/components/ui/glass";
 
 interface PlatingProps {
   data: any;
   onChange: React.Dispatch<React.SetStateAction<any>>;
 }
-//Lay thoi g ian hjien tai
-const getMinDateTimeLocal = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  const hours = String(now.getHours()).padStart(2, "0");
-  const minutes = String(now.getMinutes()).padStart(2, "0");
-
-  return `${year}-${month}-${day}T${hours}:${minutes}`;
-};
 
 export default function Plating({ data, onChange }: PlatingProps) {
   const searchParams = useSearchParams();
@@ -26,15 +21,18 @@ export default function Plating({ data, onChange }: PlatingProps) {
 
   const [loading, setLoading] = useState(false);
 
-  // ==================== FETCH DỮ LIỆU TỪ SQL QUA API ====================
+  // Fetch dữ liệu từ SQL qua API
   useEffect(() => {
     if (!productId) return;
+
+    let cancelled = false; // bỏ qua kết quả của request cũ khi đổi sản phẩm
 
     async function fetchPlatingData() {
       try {
         setLoading(true);
         const res = await fetch(`/api/plating?productId=${productId}`);
         const resData = await res.json();
+        if (cancelled) return;
 
         const listData = Array.isArray(resData)
           ? resData
@@ -57,7 +55,7 @@ export default function Plating({ data, onChange }: PlatingProps) {
             platingIMG: item.platingIMG || "",
           }));
         } else {
-          // Chưa có dữ liệu -> Reset form nhưng giữ lại productId để cho phép Insert mới
+          // Chưa có dữ liệu: reset form nhưng giữ productId để cho phép Insert mới
           onChange((prev: any) => ({
             ...prev,
             productId: String(productId),
@@ -70,63 +68,51 @@ export default function Plating({ data, onChange }: PlatingProps) {
           }));
         }
       } catch (error) {
+        if (cancelled) return;
         console.error("Error fetching plating data:", error);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     fetchPlatingData();
+    return () => {
+      cancelled = true;
+    };
   }, [productId, onChange]);
 
-  // Handler thay đổi giá trị input trực tiếp vào state cha
   const handleChangeField = (field: string, value: any) => {
-    onChange((prev: any) => ({
-      ...prev,
-      [field]: value,
-    }));
+    onChange((prev: any) => ({ ...prev, [field]: value }));
   };
 
   return (
-    <>
-      <div id="plating" className="space-y-3 shadow-lg p-5 rounded-2xl">
-        <div className="overflow-x-auto rounded-lg border border-gray-200">
-          <table className="w-full text-sm text-left text-gray-600">
-            <thead className="text-xs text-gray-700 uppercase bg-amber-50 border-b border-gray-200">
-              <tr>
-                <th className="px-3 py-2.5 w-1/2">Employee Name</th>
-                <th className="px-3 py-2.5 w-1/2">Time</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              <tr className="hover:bg-amber-50/20">
-                {/* Employee Name */}
-                <td className="px-2 py-2">
-                  <input
-                    type="text"
-                    value={data.employName || ""}
-                    onChange={(e) =>
-                      handleChangeField("employName", e.target.value)
-                    }
-                    placeholder="Enter employee name..."
-                    className="w-full px-2 py-1 text-sm bg-white border-r-2 rounded-sm border-gray-300 focus:ring-1 focus:ring-amber-400 focus:outline-none font-medium"
-                  />
-                </td>
-                {/* TIME */}
-                <td className="px-2 py-2">
-                  <input
-                    type="datetime-local"
-                    value={data.time || ""}
-                    min={getMinDateTimeLocal()}
-                    onChange={(e) => handleChangeField("time", e.target.value)}
-                    className="w-full px-2 py-1 text-sm bg-white rounded-sm focus:ring-1 focus:ring-amber-400 focus:outline-none font-medium font-mono"
-                  />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </>
+    <GlassPanel
+      id="plating"
+      loading={loading}
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+    >
+      <GlassCell label="Employee Name" htmlFor="plating-name" loading={loading}>
+        <GlassInput
+          id="plating-name"
+          type="text"
+          value={data.employName || ""}
+          onChange={(e) => handleChangeField("employName", e.target.value)}
+          placeholder="Enter employee name..."
+          loading={loading}
+        />
+      </GlassCell>
+
+      <GlassCell label="Time" htmlFor="plating-time">
+        <GlassInput
+          id="plating-time"
+          type="datetime-local"
+          mono
+          value={data.time || ""}
+          min={getMinDateTimeLocal()}
+          onChange={(e) => handleChangeField("time", e.target.value)}
+          loading={loading}
+        />
+      </GlassCell>
+    </GlassPanel>
   );
 }

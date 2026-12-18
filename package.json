@@ -11,6 +11,7 @@
   "dependencies": {
     "@reduxjs/toolkit": "^2.13.0",
     "framer-motion": "^13.4.6",
+    "jspdf": "^4.2.1",
     "lucide-animated": "^1.0.5",
     "lucide-react": "^1.63.0",
     "motion": "^14.7.1",

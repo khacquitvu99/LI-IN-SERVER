@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ArrowLeft, Smile, Watch } from "lucide-react";
 
 import Nav from "@/components/navigation";
 import MenuLeft from "@/components/menuleft";
@@ -11,8 +12,61 @@ import LabelProductName from "@/components/labelProductName";
 import Notification from "@/components/notification";
 import DsDesign from "@/DesignComponent/design3DProcess";
 import PictureFrame from "@/DesignComponent/pictureFrame";
-export default function DesignPage() {
-  // activeTab: null = hiển thị nút lựa chọn lớn
+import {
+  GlassPanel,
+  GlassButton,
+  GlassIconTile,
+  GlassSectionTitle,
+  cx,
+} from "@/components/ui/glass";
+
+/* Thẻ chọn danh mục: kính mờ, hover chuyển sang hổ phách */
+function CategoryCard({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx(
+        "group relative flex cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-3xl border border-white/70 bg-white/45 p-8 text-center backdrop-blur-xl",
+        "shadow-[0_8px_24px_rgba(120,80,0,0.10),inset_0_1px_0_rgba(255,255,255,0.9)]",
+        "transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-200 hover:bg-white/65",
+        "hover:shadow-[0_14px_34px_rgba(245,158,11,0.28),inset_0_1px_0_rgba(255,255,255,0.95)]",
+        "active:translate-y-0 active:scale-[0.98]",
+        "focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-300/40",
+      )}
+    >
+      {/* ánh sáng khuếch tán */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-linear-to-br from-white/60 via-white/5 to-amber-200/25"
+      />
+      {/* vệt sáng quét khi hover */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-linear-to-r from-transparent via-white/60 to-transparent opacity-0 transition-all duration-700 ease-out group-hover:left-[130%] group-hover:opacity-100"
+      />
+      <GlassIconTile
+        active
+        className="relative h-14 w-14 rounded-2xl"
+        icon={icon}
+      />
+      <span className="relative text-sm font-extrabold uppercase tracking-wider text-amber-950 transition-colors group-hover:text-amber-700">
+        {label}
+      </span>
+    </button>
+  );
+}
+
+export default function CNCPage() {
+  // activeTab: null = màn hình chọn danh mục, 1 = Grillz, 2 = Watch
   const [activeTab, setActiveTab] = useState<number | null>(null);
   const router = useRouter();
   const pathname = usePathname();
@@ -45,7 +99,7 @@ export default function DesignPage() {
     router.replace(pathname, { scroll: false });
   };
 
-  // Hàm quay lại màn hình chọn nút lớn ban đầu
+  // Quay lại màn hình chọn danh mục
   const handleBackToHome = () => {
     setActiveTab(null);
     router.replace(pathname, { scroll: false });
@@ -54,71 +108,63 @@ export default function DesignPage() {
   return (
     <>
       <Nav />
-      <div className="bg-white w-screen h-auto flex">
+
+      {/* Nền hổ phách + các quầng sáng để kính có thứ để "khúc xạ" */}
+      <div className="relative flex min-h-screen w-screen overflow-x-clip bg-linear-to-br from-amber-50 via-white to-amber-100/70">
+        <div
+          aria-hidden
+          className="pointer-events-none fixed -left-24 top-24 h-96 w-96 rounded-full bg-amber-300/30 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none fixed -right-24 bottom-0 h-112 w-md rounded-full bg-orange-300/25 blur-3xl"
+        />
+
         <MenuLeft />
-        <div className="flex-1 overflow-y-auto">
-          <div className="max-w-350 h-auto mx-auto p-6 space-y-6 my-6 mt-20 overflow-hidden">
+
+        <div className="relative z-10 min-w-0 flex-1 overflow-y-auto">
+          <div className="mx-auto my-6 mt-20 h-auto max-w-350 space-y-6 p-4 sm:p-6">
             <Notification />
             <Filter />
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
               <OrderList />
 
-              <div className="lg:col-span-8 space-y-6 h-auto">
+              <div className="h-auto space-y-6 lg:col-span-8">
                 <LabelProductName />
 
-                <div className="bg-white rounded-2xl p-6 space-y-6 shadow-sm border border-gray-200">
-                  {/* TRẠNG THÁI 1: CHƯA CHỌN GÌ -> HIỂN THỊ 2 NÚT/BLOCK LỚN */}
+                <GlassPanel className="space-y-6">
+                  {/* TRẠNG THÁI 1: CHƯA CHỌN GÌ */}
                   {activeTab === null && (
                     <div className="space-y-4">
-                      <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-4">
-                        Please Select Category to Proceed:
-                      </h2>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {/* GRILLZ BLOCK */}
-                        <button
-                          type="button"
-                          onClick={() => handleSelectCategory(1)}
-                          className="group p-8 bg-linear-to-br from-amber-50 to-amber-100/60 hover:from-amber-500 hover:to-amber-600 border border-amber-200 rounded-2xl shadow-sm hover:shadow-md transition-all text-center flex flex-col items-center justify-center gap-3 cursor-pointer"
-                        >
-                          <div className="w-12 h-12 rounded-full bg-amber-500 group-hover:bg-white text-white group-hover:text-amber-600 flex items-center justify-center font-bold text-lg shadow-sm transition-colors">
-                            🦷
-                          </div>
-                          <span className="text-sm font-bold uppercase tracking-wider text-amber-900 group-hover:text-white transition-colors">
-                            GRILLZ
-                          </span>
-                        </button>
+                      <GlassSectionTitle>
+                        Please select category to proceed
+                      </GlassSectionTitle>
 
-                        {/* WATCH BLOCK */}
-                        <button
-                          type="button"
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <CategoryCard
+                          label="Grillz"
+                          icon={<Smile className="h-6 w-6" />}
+                          onClick={() => handleSelectCategory(1)}
+                        />
+                        <CategoryCard
+                          label="Watch"
+                          icon={<Watch className="h-6 w-6" />}
                           onClick={() => handleSelectCategory(2)}
-                          className="group p-8 bg-linear-to-br from-amber-50 to-amber-100/60 hover:from-amber-500 hover:to-amber-600 border border-amber-200 rounded-2xl shadow-sm hover:shadow-md transition-all text-center flex flex-col items-center justify-center gap-3 cursor-pointer"
-                        >
-                          <div className="w-12 h-12 rounded-full bg-amber-500 group-hover:bg-white text-white group-hover:text-amber-600 flex items-center justify-center font-bold text-lg shadow-sm transition-colors">
-                            ⌚
-                          </div>
-                          <span className="text-sm font-bold uppercase tracking-wider text-amber-900 group-hover:text-white transition-colors">
-                            WATCH
-                          </span>
-                        </button>
+                        />
                       </div>
                     </div>
                   )}
 
-                  {/* TRẠNG THÁI 2: ĐÃ CHỌN -> HIỂN THỊ NÚT BACK VÀ NỘI DUNG TƯƠNG ỨNG */}
+                  {/* TRẠNG THÁI 2: ĐÃ CHỌN -> NÚT BACK + NỘI DUNG */}
                   {activeTab !== null && (
                     <div className="space-y-4">
-                      {/* Nút Back quay lại */}
-                      <button
-                        type="button"
-                        onClick={handleBackToHome}
-                        className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-gray-600 bg-amber-50 hover:bg-amber-200 rounded-lg transition-all cursor-pointer"
-                      >
-                        <span>← Back to Selection</span>
-                      </button>
+                      <GlassButton onClick={handleBackToHome}>
+                        <ArrowLeft className="h-4 w-4" />
+                        Back to Selection
+                      </GlassButton>
 
-                      {/* Nội dung Component con */}
-                      <div className="pt-2 h-auto">
+                      <div className="h-auto pt-2">
                         {activeTab === 1 && (
                           <DsDesign
                           // productId={pID}
@@ -127,7 +173,7 @@ export default function DesignPage() {
                         )}
 
                         {activeTab === 2 && (
-                          <div className="py-16 text-center text-gray-400 font-medium">
+                          <div className="rounded-2xl border border-dashed border-amber-300/70 bg-white/40 py-16 text-center text-sm font-semibold italic text-amber-700/50">
                             Watch section is empty.
                           </div>
                         )}
@@ -136,7 +182,7 @@ export default function DesignPage() {
                       <PictureFrame />
                     </div>
                   )}
-                </div>
+                </GlassPanel>
               </div>
             </div>
           </div>

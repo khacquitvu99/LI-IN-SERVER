@@ -174,7 +174,7 @@ export async function PUT(req: Request) {
 
     return NextResponse.json({
       success: true,
-      message: "Update product sucess!",
+      message: " sucess!",
     });
   } catch (error: any) {
     console.error("Error PUT Product API:", error);
